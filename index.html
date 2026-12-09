@@ -101,7 +101,6 @@ label.chk input{width:22px;height:22px;accent-color:var(--accent)}
   <div id="sstat"></div>
   <div id="results"></div>
 
-  <input type="file" id="imgfile" accept="image/*" hidden>
   <div id="bar2"><button id="done">Gotowe</button></div>
 </section>
 
@@ -111,11 +110,14 @@ label.chk input{width:22px;height:22px;accent-color:var(--accent)}
 // Built-in stations, used on first launch only. After that the list lives in localStorage.
 const DEFAULTS = [
   { id:"dwojka", name:"Dwójka", sub:"Polskie Radio Program 2", type:"hls",
-    url:"https://stream12.polskieradio.pl/pr2/pr2.sdp/playlist.m3u8", logo:"" },
+    url:"https://stream12.polskieradio.pl/pr2/pr2.sdp/playlist.m3u8",
+    logo:"https://static2.mytuner.mobi/media/tvos_radios/259/polskie-radio-program-ii-pr2-dwojka.f001dc78.png" },
   { id:"chopin", name:"Radio Chopin", sub:"Polskie Radio", type:"hls",
-    url:"https://stream85.polskieradio.pl/live/rytm.sdp/playlist.m3u8", logo:"" },
+    url:"https://stream85.polskieradio.pl/live/rytm.sdp/playlist.m3u8",
+    logo:"https://static2.mytuner.mobi/media/tvos_radios/781/polskie-radio-rytm.dd537fff.png" },
   { id:"rmfclassic", name:"RMF Classic", sub:"Muzyka klasyczna i filmowa", type:"mp3",
-    url:"https://rs203-krk.rmfstream.pl/rmf_classic", logo:"" },
+    url:"https://rs203-krk.rmfstream.pl/rmf_classic",
+    logo:"https://static2.mytuner.mobi/media/tvos_radios/872/rmf-classic.1a0c50f0.png" },
 ];
 // Radio Browser mirrors, tried in order.
 const API = ["https://de1.api.radio-browser.info","https://de2.api.radio-browser.info","https://fi1.api.radio-browser.info"];
@@ -133,6 +135,7 @@ const store = {
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okImg = u => typeof u === 'string' && (u.startsWith('https://') || u.startsWith('data:image/'));
+const httpsify = u => { u = String(u || '').trim(); if (u.startsWith('http://')) u = 'https://' + u.slice(7); return u.startsWith('https://') ? u : ''; };
 const colorFor = id => { let h=0; for (const c of String(id)) h=(h*31+c.charCodeAt(0))|0; return COLORS[Math.abs(h)%COLORS.length]; };
 
 let stations;
@@ -152,7 +155,10 @@ document.addEventListener('error', e => {
   }
 }, true);
 document.addEventListener('load', e => {
-  if (e.target.tagName === 'IMG' && e.target.parentElement?.classList.contains('logo')) e.target.parentElement.style.background = '#fff';
+  const im = e.target;
+  if (im.tagName !== 'IMG' || !im.parentElement?.classList.contains('logo')) return;
+  if (im.naturalWidth < 32 && im.naturalHeight < 32) { const p = im.parentElement; p.textContent = p.dataset.letter; return; }
+  im.parentElement.style.background = '#fff';
 }, true);
 
 function renderList(){
@@ -247,9 +253,8 @@ function setMediaSession(s){
 }
 
 /* ---------- Manage panel ---------- */
-const panel=$('panel'), mine=$('mine'), results=$('results'), sstat=$('sstat'), imgfile=$('imgfile');
+const panel=$('panel'), mine=$('mine'), results=$('results'), sstat=$('sstat');
 let found = [];       // last search results
-let imgTarget = null; // station id awaiting an uploaded image
 const alertLine = t => { sstat.textContent = t; };
 
 $('manage').onclick = () => { renderMine(); panel.classList.add('open'); panel.scrollTop = 0; };
@@ -260,7 +265,6 @@ function renderMine(){
     `<div class="row">${logoHtml(s,'sm')}
        <div class="txt">${esc(s.name)}<small>${esc(s.sub)}</small></div>
        <span class="acts">
-       <button class="ib" data-act="img" data-id="${esc(s.id)}">Obrazek</button>
        <button class="ib" data-act="up" data-i="${i}" ${i===0?'disabled':''} aria-label="W górę">↑</button>
        <button class="ib" data-act="down" data-i="${i}" ${i===stations.length-1?'disabled':''} aria-label="W dół">↓</button>
        <button class="ib" data-act="del" data-i="${i}" aria-label="Usuń">✕</button>
@@ -276,25 +280,7 @@ mine.addEventListener('click', e => {
     if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Usuń?'; b.style.background = 'var(--bad)'; return; }
     stations.splice(i, 1);
   }
-  else if (b.dataset.act === 'img') { imgTarget = b.dataset.id; imgfile.value = ''; imgfile.click(); return; }
   save(); renderMine(); renderResults();
-});
-
-// Own image: resize to 256px square-fit, store as data URL
-imgfile.addEventListener('change', () => {
-  const f = imgfile.files[0]; if (!f || !imgTarget) return;
-  const img = new Image(), url = URL.createObjectURL(f);
-  img.onload = () => {
-    const N = 256, c = document.createElement('canvas'); c.width = c.height = N;
-    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,N,N);
-    const k = Math.min(N/img.width, N/img.height), w = img.width*k, h = img.height*k;
-    g.drawImage(img, (N-w)/2, (N-h)/2, w, h);
-    URL.revokeObjectURL(url);
-    const s = stations.find(x => x.id === imgTarget);
-    if (s) { s.logo = c.toDataURL('image/jpeg', 0.85); save(); renderMine(); }
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); alertLine('Nie udało się wczytać obrazka.'); };
-  img.src = url;
 });
 
 async function api(path){
@@ -324,12 +310,15 @@ async function search(params){
       sub: [d.country, d.codec && d.bitrate ? `${d.codec} ${d.bitrate} kbps` : d.codec].filter(Boolean).join(' · '),
       type: (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved)) ? 'hls' : 'mp3',
       url: d.url_resolved || d.url,
-      logo: okImg(d.favicon) ? d.favicon : ''
+      logo: httpsify(d.favicon),
+      homepage: d.homepage || ''
     }));
     sstat.textContent = found.length
       ? `Znaleziono: ${found.length}` + (hidden ? ` (pominięto ${hidden} bez bezpiecznego połączenia)` : '')
       : (hidden ? `Brak stacji z bezpiecznym połączeniem (pominięto ${hidden}).` : 'Nic nie znaleziono.');
     renderResults();
+    const batch = found;
+    checkResultLogos(batch).then(() => { if (found === batch) renderResults(); return fillLogos(batch, () => { if (found === batch) renderResults(); }); });
   } catch(e) {
     sstat.textContent = 'Wyszukiwarka nie odpowiada. Spróbuj za chwilę.';
   }
@@ -352,7 +341,10 @@ results.addEventListener('click', e => {
     if (current && current.id === s.id && wantPlaying) stop(); else start(s);
   } else if (b.dataset.add) {
     const s = found.find(x => x.id === b.dataset.add);
-    if (!stations.some(x => x.id === s.id)) { stations.push({...s}); save(); renderMine(); renderResults(); }
+    if (!stations.some(x => x.id === s.id)) {
+      const copy = {...s}; stations.push(copy); save(); renderMine(); renderResults();
+      if (!okImg(copy.logo)) fillLogos([copy], () => { save(); renderMine(); renderList(); });
+    }
   }
 });
 $('sform').addEventListener('submit', e => {
@@ -362,8 +354,74 @@ $('sform').addEventListener('submit', e => {
 });
 document.querySelectorAll('.chip').forEach(c => c.onclick = () => search({ tag:c.dataset.tag }));
 
+/* ---------- Logo finder ----------
+   Directory entries are often duplicated: one copy has no favicon, another has a good one.
+   For a station without a logo, look up others with the same name and take the best image. */
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/\(.*?\)/g, ' ').replace(/polskie radio|\bradio\b|\bfm\b|\b(aac\+?|mp3|hls|ogg)\b/g, ' ').replace(/[^a-z0-9ł]/g, '');
+function probe(url){
+  return new Promise(ok => {
+    const im = new Image(); let done = false;
+    const end = v => { if (!done) { done = true; ok(v); } };
+    im.onload = () => end({ w: im.naturalWidth, h: im.naturalHeight });
+    im.onerror = () => end(null);
+    im.referrerPolicy = 'no-referrer'; im.src = url;
+    setTimeout(() => end(null), 6000);
+  });
+}
+const score = d => { if (!d) return 0; const m = Math.min(d.w, d.h), a = d.w / d.h; if (Math.max(d.w, d.h) < 48) return 0; return Math.min(m, 256) * (a > 0.6 && a < 1.7 ? 1 : 0.35); };
+let logoCache = {};
+try { logoCache = JSON.parse(store.get('logoCache')) || {}; } catch(e){}
+const WEEK = 7*24*3600*1000;
+async function findLogo(name, homepage){
+  const key = norm(name); if (!key) return '';
+  const c = logoCache[key];
+  if (c && (c.url || Date.now() - c.t < WEEK)) return c.url;
+  let best = '', bestScore = 0;
+  try {
+    const q = String(name).replace(/\(.*?\)/g, ' ').trim();
+    const data = await api('/json/stations/search?limit=100&hidebroken=false&name=' + encodeURIComponent(q));
+    const same = data.filter(d => norm(d.name) === key);
+    const try1 = [...new Set(same.map(d => httpsify(d.favicon)).filter(Boolean))].slice(0, 6);
+    const pick = async urls => {
+      const dims = await Promise.all(urls.map(probe));
+      urls.forEach((u, i) => { const sc = score(dims[i]); if (sc > bestScore) { bestScore = sc; best = u; } });
+    };
+    await pick(try1);
+    if (!best) {
+      // Fallback: the station website's own app icon, then Google's large favicon for that site
+      const origins = [...new Set([homepage, ...same.map(d => d.homepage)].map(h => { try { return new URL(httpsify(h)).origin; } catch(e){ return ''; } }).filter(Boolean))].slice(0, 3);
+      await pick(origins.map(o => o + '/apple-touch-icon.png'));
+      if (!best) await pick(origins.map(o => 'https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&size=128&url=' + encodeURIComponent(o)));
+    }
+  } catch(e){ return ''; }
+  logoCache[key] = { url: best, t: Date.now() }; store.set('logoCache', JSON.stringify(logoCache));
+  return best;
+}
+// Fill missing logos for a list of stations, a few at a time; onFound(station) after each hit.
+async function fillLogos(arr, onFound, max = 20){
+  const todo = arr.filter(s => !okImg(s.logo)).slice(0, max);
+  for (let i = 0; i < todo.length; i += 3) {
+    await Promise.all(todo.slice(i, i+3).map(async s => {
+      const u = await findLogo(s.name, s.homepage);
+      if (u && !okImg(s.logo)) { s.logo = u; onFound(s); }
+    }));
+  }
+}
+// Also replace tiny/broken directory favicons in search results with a better one if there is one.
+async function checkResultLogos(arr){
+  await Promise.all(arr.slice(0, 20).map(async s => {
+    if (okImg(s.logo) && score(await probe(s.logo)) === 0) s.logo = '';
+  }));
+}
+
 /* ---------- Start ---------- */
+for (const s of stations) {
+  const d = DEFAULTS.find(x => x.id === s.id);
+  if (d && !okImg(s.logo)) s.logo = d.logo;
+}
 renderList();
+fillLogos(stations, () => { save(); renderList(); if (panel.classList.contains('open')) renderMine(); });
 const last = stations.find(s => s.id === store.get('last'));
 if (last) { current = last; render('Dotknij ▶, aby grać'); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
