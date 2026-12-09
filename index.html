@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Radio</title>
+<meta name="theme-color" content="#1f1a17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+:root{--bg:#1f1a17;--card:#2c2521;--ink:#f6efe6;--dim:#b9ab9c;--accent:#e7b04a;--bad:#e07a5f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:20px/1.4 Georgia,"Times New Roman",serif;
+  padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  display:flex;flex-direction:column;gap:20px;user-select:none;-webkit-user-select:none}
+h1{margin:0;font-size:32px;font-weight:normal;letter-spacing:.5px}
+#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.st{display:flex;align-items:center;gap:18px;width:100%;min-height:110px;padding:18px 22px;border:3px solid transparent;border-radius:22px;
+  background:var(--card);color:var(--ink);font:inherit;font-size:28px;text-align:left;cursor:pointer}
+.st .dot{flex:none;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:bold;color:#1f1a17}
+.st small{display:block;font-size:17px;color:var(--dim)}
+.st.on{border-color:var(--accent)}
+.st.err{border-color:var(--bad)}
+#bar{margin-top:auto;display:flex;align-items:center;gap:20px;background:var(--card);border-radius:22px;padding:16px 20px}
+#big{flex:none;width:96px;height:96px;border-radius:50%;border:0;background:var(--accent);color:#1f1a17;cursor:pointer;display:grid;place-items:center}
+#big:disabled{opacity:.35}
+#big svg{width:44px;height:44px}
+#now{font-size:24px}
+#status{font-size:18px;color:var(--dim)}
+#vol{width:100%;margin-top:8px;accent-color:var(--accent);height:36px}
+</style>
+</head>
+<body>
+<h1>Radio</h1>
+<div id="list"></div>
+
+<div id="bar">
+  <button id="big" aria-label="Graj / Stop" disabled></button>
+  <div style="flex:1;min-width:0">
+    <div id="now">Wybierz stację</div>
+    <div id="status">Dotknij nazwy stacji, aby słuchać</div>
+  </div>
+</div>
+
+<audio id="au" preload="none"></audio>
+
+<script>
+// ---- STATIONS: edit this list ----
+// type: "hls" for .m3u8 streams, "mp3" for plain Icecast/Shoutcast MP3/AAC streams.
+// Every URL must be https:// or browsers will block it on an https site.
+const STATIONS = [
+  { id:"dwojka", name:"Dwójka", sub:"Polskie Radio Program 2", color:"#e7b04a", type:"hls",
+    url:"https://stream12.polskieradio.pl/pr2/pr2.sdp/playlist.m3u8" },
+  { id:"chopin", name:"Radio Chopin", sub:"Polskie Radio", color:"#9ccfd8", type:"hls",
+    url:"https://stream85.polskieradio.pl/live/rytm.sdp/playlist.m3u8" },
+  // TODO: unverified URL. Grab the real one from rmfon.pl (DevTools > Network, filter "rmfstream").
+  { id:"rmfclassic", name:"RMF Classic", sub:"Muzyka klasyczna i filmowa", color:"#c7a6e0", type:"mp3",
+    url:"https://rs6-krk2.rmfstream.pl/RMFCLASSIC48" },
+];
+
+{
+const au = document.getElementById('au');
+const list = document.getElementById('list');
+const big = document.getElementById('big');
+const nowEl = document.getElementById('now');
+const statusEl = document.getElementById('status');
+const PLAY = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>';
+const STOP = '<svg viewBox="0 0 24 24"><rect fill="currentColor" x="5" y="5" width="14" height="14" rx="2"/></svg>';
+
+let current = null, hls = null, retries = 0, wantPlaying = false, retryTimer = null;
+
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+
+list.innerHTML = STATIONS.map(s =>
+  `<button class="st" data-id="${s.id}">
+     <span class="dot" style="background:${s.color}">${s.name[0]}</span>
+     <span>${s.name}<small>${s.sub}</small></span>
+   </button>`).join('');
+
+list.addEventListener('click', e => {
+  const b = e.target.closest('.st'); if (!b) return;
+  const s = STATIONS.find(x => x.id === b.dataset.id);
+  if (current && current.id === s.id && !au.paused) { stop(); return; }
+  start(s);
+});
+
+big.addEventListener('click', () => {
+  if (!current) return;
+  if (au.paused) start(current); else stop();
+});
+
+function nativeHls(){ return au.canPlayType('application/vnd.apple.mpegurl') !== ''; }
+
+function loadHlsJs(){
+  if (window.Hls) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js';
+    sc.onload = ok; sc.onerror = fail;
+    document.head.appendChild(sc);
+  });
+}
+
+function teardown(){
+  clearTimeout(retryTimer);
+  if (hls) { hls.destroy(); hls = null; }
+  au.pause();
+  au.removeAttribute('src');
+  au.load();
+}
+
+async function start(s, isRetry){
+  if (!isRetry) retries = 0;
+  teardown();
+  current = s; wantPlaying = true;
+  store.set('last', s.id);
+  render('Łączenie…');
+  setMediaSession(s);
+  try {
+    if (s.type === 'hls' && !nativeHls()) {
+      await loadHlsJs();
+      if (!window.Hls || !Hls.isSupported()) throw new Error('hls unsupported');
+      hls = new Hls({ liveDurationInfinity:true });
+      hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail(); });
+      hls.loadSource(s.url);
+      hls.attachMedia(au);
+    } else {
+      au.src = s.url;
+    }
+    await au.play();
+  } catch (e) {
+    if (e && e.name === 'NotAllowedError') { wantPlaying = false; render('Dotknij ▶, aby grać'); return; }
+    fail();
+  }
+}
+
+function stop(){
+  wantPlaying = false;
+  teardown();
+  render('Zatrzymano');
+}
+
+function fail(){
+  if (!wantPlaying) return;
+  if (retries < 3) {
+    retries++;
+    render('Ponowne łączenie…');
+    retryTimer = setTimeout(() => start(current, true), 2000 * retries);
+  } else {
+    wantPlaying = false;
+    teardown();
+    render('Stacja nie odpowiada. Spróbuj później.', true);
+  }
+}
+
+au.addEventListener('playing', () => { retries = 0; render('Gra'); });
+au.addEventListener('waiting', () => { if (wantPlaying) render('Buforowanie…'); });
+au.addEventListener('error', () => { if (!hls) fail(); });
+au.addEventListener('pause', () => { if (!wantPlaying) render('Zatrzymano'); });
+// Stream ended unexpectedly (dropped connection) -> reconnect
+au.addEventListener('ended', () => { if (wantPlaying) fail(); });
+
+function render(msg, isErr){
+  nowEl.textContent = current ? current.name : 'Wybierz stację';
+  statusEl.textContent = msg;
+  big.disabled = !current;
+  big.innerHTML = wantPlaying ? STOP : PLAY;
+  document.querySelectorAll('.st').forEach(b => {
+    const mine = current && b.dataset.id === current.id;
+    b.classList.toggle('on', mine && !isErr);
+    b.classList.toggle('err', mine && !!isErr);
+  });
+}
+
+function setMediaSession(s){
+  if (!('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: s.name, artist: s.sub, album: 'Radio',
+    artwork: [{ src:'icon-512.png', sizes:'512x512', type:'image/png' }]
+  });
+  try {
+    navigator.mediaSession.setActionHandler('play', () => start(current));
+    navigator.mediaSession.setActionHandler('pause', stop);
+    navigator.mediaSession.setActionHandler('stop', stop);
+  } catch(e){}
+}
+
+// Preselect the last station (no autoplay: browsers require a tap)
+const last = STATIONS.find(s => s.id === store.get('last'));
+if (last) { current = last; render('Dotknij ▶, aby grać'); }
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+}
+</script>
+</body>
+</html>
