@@ -1,5 +1,5 @@
 // Caches only the app shell so it opens instantly. Audio streams are never cached.
-const CACHE = 'radio-v1';
+const CACHE = 'radio-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
