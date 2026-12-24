@@ -429,21 +429,44 @@ async function api(path){
   throw new Error('all mirrors failed');
 }
 
-// Address to play. The directory lists nadaje.com stations as http on an even port; the same stream is available as https
-// one port higher. Checked by ear on stream2 (Radio RDC), stream3 (Radio Kraków) and stream4 (Radio Wrocław); other servers not checked.
-const streamUrl = d => String(d.url_resolved || d.url || '').replace(/^http:\/\/stream([234])\.nadaje\.com:(\d+)\//,
-  (all, n, port) => port % 2 === 0 ? `https://stream${n}.nadaje.com:${+port + 1}/` : all);
+/* Address to play. Many stations are listed as http, which a secure page cannot play, but have an https twin.
+   nadaje.com: one port higher (checked by ear on servers 2, 3 and 4). RMF: same path on their secure server.
+   Others: the same address with https, which search confirms with reachable() before showing. */
+const RMF = /^http:\/\/(31\.192\.216\.\d+|195\.150\.20\.\d+|217\.74\.72\.\d+|rmfstream\d\.interia\.pl)(:8000)?\//;
+const streamUrl = d => String(d.url_resolved || d.url || '')
+  .replace(/^http:\/\/stream([234])\.nadaje\.com:(\d+)\//, (all, n, port) => port % 2 === 0 ? `https://stream${n}.nadaje.com:${+port + 1}/` : all)
+  .replace(RMF, 'https://rs9-krk2.rmfstream.pl/')
+  .replace(/^http:\/\/([^\/:]+)(:80)?(?=[:\/])/, 'https://$1');
+const isSure = d => { const u = String(d.url_resolved || d.url || ''); return /^https:/.test(u) || RMF.test(u) || /^http:\/\/stream[234]\.nadaje\.com:\d*[02468]\//.test(u); };
+// Does a secure server answer at this address? Only the start of the reply is read.
+const reached = new Map();
+function reachable(url){
+  if (/^https:\/\/\d+\.\d+\.\d+\.\d+/.test(url)) return Promise.resolve(false); // bare IP: no certificate
+  if (!reached.has(url)) reached.set(url, (async () => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 5000);
+    try { await fetch(url, { mode:'no-cors', cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer', signal:c.signal }); return true; }
+    catch(e){ return false; }
+    finally { clearTimeout(t); c.abort(); }
+  })());
+  return reached.get(url);
+}
 const typeOf = d => (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved || d.url)) ? 'hls' : 'mp3';
 // Lower case without Polish accents, so "wroclaw" finds "Wrocław"
 const fold = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+const toks = t => fold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 /* Genres. word: how people type it; tag: the directory's tag; tags/name: what counts as a match.
    Names matter because many Polish stations have no useful tags. All patterns run on fold()ed text. */
 const GENRES = [
-  { id:'classical', label:'Muzyka klasyczna', word:/^(klasy(czn|k)\w*|classical|powazn\w*|symfoni\w*|filharmoni\w*)$/, tag:'classical', tags:/classical|klasyczn/, name:/classical|klasyczn|klasyka|chopin|filharmoni|rmf classic/, not:/rock|hip.?hop/ },
+  { id:'xmas', label:'Muzyka świąteczna', word:/^(koled\w*|swiatecz\w*|bozonarodz\w*)$/, tag:'christmas', tags:/christmas|xmas/, name:/koled|swiatecz|swieta|christmas|xmas/ },
+  { id:'baroque', label:'Muzyka barokowa', word:/^barok\w*$/, tag:'baroque', tags:/baroque|barock/, name:/baroque|barock|barok/ },
+  { id:'classical', label:'Muzyka klasyczna', word:/^(klasy(czn|k)\w*|classical|powazn\w*|symfoni\w*|koncert\w*|filharmoni\w*)$/, tag:'classical', tags:/classical|klasyczn/, name:/classical|klasyczn|klasyka|chopin|filharmoni|rmf classic/, not:/rock|hip.?hop/ },
   { id:'opera', label:'Opera', word:/^oper(a|y|e|ow\w*|etk\w*)$/, tag:'opera', tags:/\bopera/, name:/\bopera\b/ },
   { id:'film', label:'Muzyka filmowa', word:/^(film\w*|soundtrack\w*)$/, tag:'soundtrack', tags:/soundtrack|film|movie/, name:/filmow|soundtrack|oscarow|hans zimmer|morricone|john williams|fmf classic/ },
   { id:'jazz', label:'Jazz', word:/^jazz\w*$/, tag:'jazz', tags:/jazz/, name:/jazz/ },
   { id:'blues', label:'Blues', word:/^blues\w*$/, tag:'blues', tags:/blues/, name:/blues/ },
+  { id:'piano', label:'Muzyka fortepianowa', word:/^(fortepian\w*|pianin\w*)$/, tag:'piano', tags:/piano/, name:/piano|fortepian/ },
+  { id:'organ', label:'Muzyka organowa', word:/^organ(y|ow\w*)$/, tag:'organ', tags:/\borgan\b/, name:/\borgan(y|ow\w*)?\b/ },
+  { id:'choir', label:'Muzyka chóralna', word:/^chor(y|aln\w*)?$/, tag:'choral', tags:/chora|choir/, name:/choral|choir|\bchor/ },
   { id:'news', label:'Wiadomości i rozmowy', word:/^(wiadomosci|informac\w*|news)$/, tag:'news', tags:/news|talk|informac/, name:/\bnews\b|informac/ },
   { id:'religion', label:'Religijna', word:/^(religi\w*|katolick\w*)$/, tag:'religious', tags:/religi|christian|catholic|katolick/, name:/maryja|katolick/ },
   { id:'folk', label:'Folk', word:/^(folk\w*|ludow\w*)$/, tag:'folk', tags:/folk/, name:/\bfolk|ludow/ },
@@ -452,11 +475,12 @@ const GENRES = [
 ];
 const byTag = (g, d) => g.tags.test(fold(d.tags));
 const byName = (g, d) => { const n = fold(d.name); return g.name.test(n) && !(g.not && g.not.test(n)); };
+const genreOf = d => GENRES.find(g => byName(g, d)) || GENRES.find(g => byTag(g, d));
 let regions = null;
 try { regions = new Intl.DisplayNames(['pl'], { type:'region' }); } catch(e){}
 // Genre and country in Polish; no technical details
 function describe(d){
-  const g = GENRES.find(g => byName(g, d)) || GENRES.find(g => byTag(g, d));
+  const g = genreOf(d);
   let c = d.country || '';
   try { if (regions && d.countrycode) c = regions.of(d.countrycode) || c; } catch(e){}
   return [g && g.label, c].filter(Boolean).join(' · ');
@@ -476,10 +500,10 @@ function countryMap(){
 const FILLER = /^(muzy(ka|ki|ke|czn\w*)|radi(o|a)|stacj\w*|z|ze|w|i)$/;
 // "muzyka klasyczna polska" -> { genre: classical, cc: 'PL', rest: [] }
 function understand(q){
-  let words = fold(q).split(/[^a-z0-9]+/).filter(Boolean), cc = '';
+  let words = toks(q), cc = '';
   const names = countryMap();
   for (let len = 3; len > 0 && !cc; len--) for (let i = 0; i + len <= words.length; i++) {
-    const w = words.slice(i, i + len).join(' '), adj = len === 1 && w.match(/^(\w+?)(k|ck)(a|i|ie|ich|iej)$/);
+    const w = words.slice(i, i + len).join(' '), adj = len === 1 && w.match(/^(\w+?)(k|ck)(a|i|ie|ich|iej|iego)$/);
     const hit = names[w] || (adj && (ADJ[adj[1]] || ADJ[adj[1] + 'c']));
     if (hit) { cc = hit; words.splice(i, len); break; }
   }
@@ -494,41 +518,84 @@ function loadPolish(){
   if (!polish) polish = api('/json/stations/search?countrycode=PL&hidebroken=true&order=clickcount&reverse=true&limit=3000').catch(() => { polish = null; return null; });
   return polish;
 }
-const world = params => api('/json/stations/search?' + new URLSearchParams({ hidebroken:'true', is_https:'true', order:'clickcount', reverse:'true', limit:'60', ...params }));
+const world = params => api('/json/stations/search?' + new URLSearchParams({ hidebroken:'true', order:'clickcount', reverse:'true', limit:'100', ...params }));
 // The app's own stations can be found too, e.g. to bring one back after deleting it
-const OWN = DEFAULTS.map(s => ({ own:s, stationuuid:s.id, name:s.name, url:s.url, tags:'classical', countrycode:'PL' }));
-const has = (d, words) => { const n = fold(d.name + (d.own ? ' ' + d.own.sub : '')); return words.every(w => n.includes(w)); };
+const ALIAS = { dwojka:'polskie radio 2 pr2 program drugi 2 polskiego radia', chopin:'polskie radio szopen', rmfclassic:'rmf classic klasyczna' };
+const OWN = DEFAULTS.map(s => ({ own:s, stationuuid:s.id, name:s.name, url:s.url, tags:'classical', countrycode:'PL', clickcount:1e6 }));
+/* How well a station's name fits the words: 0 starts with them, 1 whole words, 2 beginnings of words,
+   3 anywhere in the name (so "bach" puts Bach before Bachata); 4 more if it only fits without "radio" or "fm"; 9 = no match */
+const PLAIN = /^(radi[oa]|fm|stacja)$/;
+function fit(d, words){
+  const hay = d.hay || (d.hay = toks(d.name + (d.own ? ' ' + d.own.sub + ' ' + (ALIAS[d.own.id] || '') : ''))), glued = d.glued || (d.glued = hay.join(''));
+  const level = ws => {
+    if (!ws.length) return 9;
+    if ((hay.join(' ') + ' ').startsWith(ws.join(' ') + ' ')) return 0;
+    if (ws.every(w => hay.includes(w))) return 1;
+    if (ws.join('').length > 3 && hay.some((h, i) => (h + (hay[i+1] || '')) === ws.join('') || h === ws.join(''))) return 1;
+    if (ws.every(w => hay.some(h => h.startsWith(w) && (w.length > 2 || h === w)))) return 2;
+    return ws.every(w => glued.includes(w)) ? 3 : 9;
+  };
+  const a = level(words); if (a < 9) return a;
+  const b = level(words.filter(w => !PLAIN.test(w))); return b < 4 ? b + 4 : 9;
+}
+const RENAME = { szopen:'chopin', szopena:'chopin', czajkowski:'tchaikovsky', haendel:'handel' };
 let searchNo = 0;
 // q: typed text, or a genre from the buttons. Every country is searched; Polish stations are listed first.
 async function search(q, button){
   const no = ++searchNo, u = button ? { genre:button, cc:'', rest:[] } : understand(q);
-  const meaning = u.genre || u.cc, none = Promise.resolve([]);
+  const words = toks(q).map(w => RENAME[w] || w), meaning = u.genre || u.cc;
   sstat.textContent = 'Szukam…'; results.innerHTML = ''; found = [];
-  const ask = {};
-  if (u.genre) ask.tag = u.genre.tag;
-  if (u.cc) ask.countrycode = u.cc;
-  if (u.rest.length) ask.name = u.rest.join(' ');
   let failed = 0;
-  const safe = p => p.catch(() => { failed++; return []; });
-  const [pl, named, meant] = await Promise.all([ loadPolish(), button ? none : safe(world({ name:q })), meaning ? safe(world(ask)) : none ]);
+  const ask = params => world(params).catch(() => { failed++; return []; });
+  const jobs = [];
+  if (meaning) { const p = {}; if (u.genre) p.tag = u.genre.tag; if (u.cc) p.countrycode = u.cc; if (u.rest.length) p.name = u.rest.join(' '); jobs.push(ask(p)); } else jobs.push([]);
+  if (words.length) {
+    // The directory only finds exact runs of letters, so also ask for the longest words one by one and match here
+    const keys = [...new Set(words.filter(w => !PLAIN.test(w) && w.length > 2))].sort((a, b) => b.length - a.length).slice(0, 3);
+    for (const k of new Set([q, words.join(' '), ...keys])) jobs.push(ask({ name:k }));
+  }
+  const [pl, tagged, ...lists] = await Promise.all([ loadPolish(), ...jobs ]);
   if (no !== searchNo) return;
   if (!pl && failed) { sstat.textContent = 'Wyszukiwarka nie odpowiada. Spróbuj za chwilę.'; return; }
-  const words = fold(q).split(/[^a-z0-9]+/).filter(Boolean), P = [...OWN, ...(pl || [])];
-  const mine = !meaning || (u.cc && u.cc !== 'PL') ? [] : P.filter(d => has(d, u.rest));
-  const all = [
-    ...(button || !words.length ? [] : P.filter(d => has(d, words))),
-    ...(u.genre ? [...mine.filter(d => byName(u.genre, d)), ...mine.filter(d => byTag(u.genre, d))] : mine),
-    ...named, ...meant ];
+  const P = [...OWN, ...(pl || [])], once = new Set(P.map(d => d.stationuuid));
+  const W = lists.flat().filter(d => !once.has(d.stationuuid) && once.add(d.stationuuid)).sort((a, b) => b.clickcount - a.clickcount);
+  const onlyGenre = u.genre && !u.rest.length;
+  const wrong = d => onlyGenre && u.genre.not && u.genre.not.test(fold(d.name));
+  const fits = (arr, lo, hi) => [].concat(...Array.from({ length:hi - lo + 1 }, (_, i) => arr.filter(d => d.fit === lo + i)));
+  for (const d of [...P, ...W]) d.fit = words.length && !wrong(d) ? fit(d, words) : 9;
+  let mine = !meaning || (u.cc && u.cc !== 'PL') ? [] : u.rest.length ? P.filter(d => fit(d, u.rest) < 9) : P;
+  if (u.genre) mine = [...mine.filter(d => byName(u.genre, d)), ...mine.filter(d => byTag(u.genre, d))];
+  // Stations mainly of this genre first, then those that merely list it among others
+  const meant = !u.genre ? tagged : [...tagged.filter(d => genreOf(d) === u.genre), ...tagged.filter(d => genreOf(d) !== u.genre && (byName(u.genre, d) || byTag(u.genre, d)))];
+  const good = [...fits(P, 0, 2), ...fits(W, 0, 2)], loose = [...fits(P, 3, 7), ...fits(W, 3, 7)];
+  let all = onlyGenre ? [...mine, ...good, ...meant, ...loose] : [...good, ...mine, ...meant, ...loose], similar = false;
+  if (!all.length && words.length) {
+    // Nothing fits every word: show stations sharing the rarest ones, e.g. "Cesky rozhlas Vltava" -> "ČRo Vltava"
+    const pool = [...P, ...W], weight = {};
+    for (const w of new Set(words)) if (!PLAIN.test(w)) { const n = pool.filter(d => fit(d, [w]) < 3).length; if (n) weight[w] = 1 / n; }
+    const pts = new Map(pool.map(d => [d, Object.keys(weight).reduce((t, w) => t + (fit(d, [w]) < 3 ? weight[w] : 0), 0)]));
+    const top = Math.max(0, ...pts.values());
+    all = top ? pool.filter(d => pts.get(d) >= top / 2).sort((a, b) => pts.get(b) - pts.get(a)).slice(0, 15) : [];
+    similar = all.length > 0;
+  }
   const seen = new Set(); let hidden = 0;
-  found = all.filter(d => {
+  const list = all.filter(d => {
     const url = streamUrl(d);
     if (seen.has(d.stationuuid) || seen.has(url)) return false;
     seen.add(d.stationuuid); seen.add(url);
-    // http cannot play on an https page; "chunklist_w123" addresses expire within hours
-    const ok = url.startsWith('https://') && !/chunklist_w\d+/.test(url);
-    if (!ok) hidden++;
-    return ok;
-  }).slice(0, 60).map(d => d.own ? {...d.own} : ({
+    // "chunklist_w123" addresses expire within hours
+    if (!url.startsWith('https://') || /chunklist_w\d+/.test(url)) { hidden++; return false; }
+    return true;
+  }).slice(0, 80);
+  // Wait briefly for the secure-address checks; slower ones join at the end of the list
+  const okNow = new Set(list.filter(isSure)), late = [];
+  let shown = false;
+  const checks = list.filter(d => !okNow.has(d)).slice(0, 40).map(d => reachable(streamUrl(d)).then(ok => { if (!ok) hidden++; else if (shown) late.push(d); else okNow.add(d); }));
+  const checked = Promise.all(checks);
+  await Promise.race([checked, new Promise(r => setTimeout(r, 2000))]);
+  if (no !== searchNo) return;
+  shown = true;
+  const toStation = d => d.own ? {...d.own} : ({
     id: d.stationuuid,
     name: cleanName(d.name),
     sub: describe(d),
@@ -536,8 +603,12 @@ async function search(q, button){
     url: streamUrl(d),
     logo: httpsify(d.favicon),
     homepage: d.homepage || ''
-  }));
-  sstat.textContent = found.length ? `Znalezione stacje: ${found.length}` : hidden ? 'Znalezione stacje nie zadziałają w tej aplikacji.' : 'Nic nie znaleziono. Spróbuj wpisać mniej słów.';
+  });
+  const count = () => { sstat.textContent = found.length ? `${similar ? 'Podobne stacje' : 'Znalezione stacje'}: ${found.length}` : hidden ? 'Znalezione stacje nie zadziałają w tej aplikacji.' : 'Nic nie znaleziono. Spróbuj wpisać mniej słów.'; };
+  found = list.filter(d => okNow.has(d)).slice(0, 60).map(toStation);
+  const mineNow = found;
+  checked.then(() => { if (found === mineNow && late.length && found.length < 60) { found.push(...late.map(toStation)); count(); renderResults(); } });
+  count();
   renderResults();
   const batch = found;
   checkResultLogos(batch).then(() => { if (found === batch) renderResults(); return fillLogos(batch, () => { if (found === batch) renderResults(); }); });
