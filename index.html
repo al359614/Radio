@@ -308,7 +308,7 @@ async function findNewUrl(s){
   if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s.id)) return;
   try {
     const d = (await api('/json/stations/byuuid/' + s.id))[0];
-    const url = d && (d.url_resolved || d.url) || '';
+    const url = d ? streamUrl(d) : '';
     if (current === s && wantPlaying && d.lastcheckok == 1 && url.startsWith('https://') && url !== s.url)
       alt = { id: s.id, url, type: typeOf(d) };
   } catch(e){}
@@ -429,6 +429,10 @@ async function api(path){
   throw new Error('all mirrors failed');
 }
 
+// Address to play. The directory lists stream4.nadaje.com stations as http on an even port;
+// the same stream is available as https one port higher (checked: Radio Wrocław, its Kultura channel, Radio Kraków Kultura).
+const streamUrl = d => String(d.url_resolved || d.url || '').replace(/^http:\/\/stream4\.nadaje\.com:(\d+)\//,
+  (all, port) => port % 2 === 0 ? `https://stream4.nadaje.com:${+port + 1}/` : all);
 const typeOf = d => (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved || d.url)) ? 'hls' : 'mp3';
 // Lower case without Polish accents, so "wroclaw" finds "Wrocław"
 const fold = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
@@ -517,7 +521,7 @@ async function search(q, button){
     ...named, ...meant ];
   const seen = new Set(); let hidden = 0;
   found = all.filter(d => {
-    const url = d.url_resolved || d.url || '';
+    const url = streamUrl(d);
     if (seen.has(d.stationuuid) || seen.has(url)) return false;
     seen.add(d.stationuuid); seen.add(url);
     // http cannot play on an https page; "chunklist_w123" addresses expire within hours
@@ -529,7 +533,7 @@ async function search(q, button){
     name: cleanName(d.name),
     sub: describe(d),
     type: typeOf(d),
-    url: d.url_resolved || d.url,
+    url: streamUrl(d),
     logo: httpsify(d.favicon),
     homepage: d.homepage || ''
   }));
