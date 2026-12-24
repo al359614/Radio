@@ -160,10 +160,10 @@ setTheme(); setInterval(setTheme, 60000);
     <button class="ib add" type="submit">Szukaj</button>
   </form>
   <div class="chips">
-    <button class="chip" data-tag="classical">Muzyka klasyczna</button>
-    <button class="chip" data-tag="jazz">Jazz</button>
-    <button class="chip" data-tag="opera">Opera</button>
-    <button class="chip" data-tag="soundtrack">Muzyka filmowa</button>
+    <button class="chip" data-genre="classical">Muzyka klasyczna</button>
+    <button class="chip" data-genre="jazz">Jazz</button>
+    <button class="chip" data-genre="opera">Opera</button>
+    <button class="chip" data-genre="film">Muzyka filmowa</button>
   </div>
   <div id="sstat"></div>
   <div id="results"></div>
@@ -380,7 +380,7 @@ let found = [];       // last search results
 let gone = null;      // station just deleted, { i, s }: shown in its old place with an undo button
 const alertLine = t => { sstat.textContent = t; };
 
-function openPanel(){ renderMine(); panel.classList.add('open'); panel.scrollTop = 0; try { history.pushState({ panel:1 }, ''); } catch(e){} }
+function openPanel(){ loadPolish(); renderMine(); panel.classList.add('open'); panel.scrollTop = 0; try { history.pushState({ panel:1 }, ''); } catch(e){} }
 function closePanel(){ if (!panel.classList.contains('open')) return; panel.classList.remove('open'); gone = null;
   // A station that was only previewed, or just deleted, does not stay selected
   if (!wantPlaying && !(current && stations.some(x => x.id === current.id))) { current = stations[0] || null; state = 'idle'; }
@@ -430,46 +430,113 @@ async function api(path){
 }
 
 const typeOf = d => (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved || d.url)) ? 'hls' : 'mp3';
-// What the station plays and where it is from, in Polish; no technical details
-const GENRES = [[/classical|klasyczn/,'Muzyka klasyczna'],[/opera/,'Opera'],[/soundtrack|film|movie/,'Muzyka filmowa'],[/jazz/,'Jazz'],[/news|talk|informac/,'Wiadomości i rozmowy'],
-  [/religi|christian|catholic|katolick/,'Religijna'],[/folk/,'Folk'],[/oldies|60s|70s|80s/,'Dawne przeboje'],[/rock/,'Rock'],[/pop|hits/,'Pop']];
+// Lower case without Polish accents, so "wroclaw" finds "Wrocław"
+const fold = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
+/* Genres. word: how people type it; tag: the directory's tag; tags/name: what counts as a match.
+   Names matter because many Polish stations have no useful tags. All patterns run on fold()ed text. */
+const GENRES = [
+  { id:'classical', label:'Muzyka klasyczna', word:/^(klasy(czn|k)\w*|classical|powazn\w*|symfoni\w*|filharmoni\w*)$/, tag:'classical', tags:/classical|klasyczn/, name:/classical|klasyczn|klasyka|chopin|filharmoni|rmf classic/, not:/rock|hip.?hop/ },
+  { id:'opera', label:'Opera', word:/^oper(a|y|e|ow\w*|etk\w*)$/, tag:'opera', tags:/\bopera/, name:/\bopera\b/ },
+  { id:'film', label:'Muzyka filmowa', word:/^(film\w*|soundtrack\w*)$/, tag:'soundtrack', tags:/soundtrack|film|movie/, name:/filmow|soundtrack|oscarow|hans zimmer|morricone|john williams|fmf classic/ },
+  { id:'jazz', label:'Jazz', word:/^jazz\w*$/, tag:'jazz', tags:/jazz/, name:/jazz/ },
+  { id:'blues', label:'Blues', word:/^blues\w*$/, tag:'blues', tags:/blues/, name:/blues/ },
+  { id:'news', label:'Wiadomości i rozmowy', word:/^(wiadomosci|informac\w*|news)$/, tag:'news', tags:/news|talk|informac/, name:/\bnews\b|informac/ },
+  { id:'religion', label:'Religijna', word:/^(religi\w*|katolick\w*)$/, tag:'religious', tags:/religi|christian|catholic|katolick/, name:/maryja|katolick/ },
+  { id:'folk', label:'Folk', word:/^(folk\w*|ludow\w*)$/, tag:'folk', tags:/folk/, name:/\bfolk|ludow/ },
+  { id:'rock', label:'Rock', word:/^rock\w*$/, tag:'rock', tags:/rock/, name:/rock/ },
+  { id:'pop', label:'Pop', word:/^pop\w{0,3}$/, tag:'pop', tags:/\bpop|hits/, name:/\bpop\b/ },
+];
+const byTag = (g, d) => g.tags.test(fold(d.tags));
+const byName = (g, d) => { const n = fold(d.name); return g.name.test(n) && !(g.not && g.not.test(n)); };
 let regions = null;
 try { regions = new Intl.DisplayNames(['pl'], { type:'region' }); } catch(e){}
+// Genre and country in Polish; no technical details
 function describe(d){
-  const g = GENRES.find(([re]) => re.test(String(d.tags || '').toLowerCase()));
+  const g = GENRES.find(g => byName(g, d)) || GENRES.find(g => byTag(g, d));
   let c = d.country || '';
   try { if (regions && d.countrycode) c = regions.of(d.countrycode) || c; } catch(e){}
-  return [g && g[1], c].filter(Boolean).join(' · ');
+  return [g && g.label, c].filter(Boolean).join(' · ');
 }
-const cleanName = n => { n = String(n || '').trim(); return n.replace(/\s*[(\[](aac\+?|mp3|ogg|hls|flac|\d+ ?k(bps|bit\/s)?|[ ,\/])+[)\]]/gi, '').trim() || n; };
-async function search(params){
-  const p = new URLSearchParams({ hidebroken:'true', order:'clickcount', reverse:'true', limit:'40', ...params });
-  sstat.textContent = 'Szukam…'; results.innerHTML = '';
-  try {
-    const data = await api('/json/stations/search?' + p);
-    let hidden = 0;
-    found = data.filter(d => {
-      const ok = (d.url_resolved || d.url || '').startsWith('https://');
-      if (!ok) hidden++;
-      return ok;
-    }).map(d => ({
-      id: d.stationuuid,
-      name: cleanName(d.name),
-      sub: describe(d),
-      type: typeOf(d),
-      url: d.url_resolved || d.url,
-      logo: httpsify(d.favicon),
-      homepage: d.homepage || ''
-    }));
-    sstat.textContent = found.length
-      ? `Znalezione stacje: ${found.length}` + (hidden ? ` (inne, które tu nie zadziałają: ${hidden})` : '')
-      : (hidden ? 'Znalezione stacje nie zadziałają w tej aplikacji.' : 'Nic nie znaleziono.');
-    renderResults();
-    const batch = found;
-    checkResultLogos(batch).then(() => { if (found === batch) renderResults(); return fillLogos(batch, () => { if (found === batch) renderResults(); }); });
-  } catch(e) {
-    sstat.textContent = 'Wyszukiwarka nie odpowiada. Spróbuj za chwilę.';
+// Country words: "polska", "wielka brytania" and adjectives such as "polskie", "francuska"
+const ADJ = { pol:'PL', niemiec:'DE', francus:'FR', wlos:'IT', hiszpans:'ES', angiels:'GB', brytyjs:'GB', amerykans:'US', czes:'CZ', austriac:'AT', szwajcars:'CH', ukrains:'UA', wegiers:'HU', holenders:'NL', szweds:'SE', litews:'LT', slowac:'SK' };
+let countryNames = null;
+function countryMap(){
+  if (countryNames) return countryNames;
+  countryNames = { usa:'US', anglia:'GB', poland:'PL', polska:'PL' };
+  if (regions) for (let i = 65; i < 91; i++) for (let j = 65; j < 91; j++) {
+    const cc = String.fromCharCode(i, j);
+    try { const n = regions.of(cc); if (n && n !== cc) countryNames[fold(n)] = Intl.getCanonicalLocales('und-' + cc)[0].slice(4); /* retired codes such as DD become DE */ } catch(e){}
   }
+  return countryNames;
+}
+const FILLER = /^(muzy(ka|ki|ke|czn\w*)|radi(o|a)|stacj\w*|z|ze|w|i)$/;
+// "muzyka klasyczna polska" -> { genre: classical, cc: 'PL', rest: [] }
+function understand(q){
+  let words = fold(q).split(/[^a-z0-9]+/).filter(Boolean), cc = '';
+  const names = countryMap();
+  for (let len = 3; len > 0 && !cc; len--) for (let i = 0; i + len <= words.length; i++) {
+    const w = words.slice(i, i + len).join(' '), adj = len === 1 && w.match(/^(\w+?)(k|ck)(a|i|ie|ich|iej)$/);
+    const hit = names[w] || (adj && (ADJ[adj[1]] || ADJ[adj[1] + 'c']));
+    if (hit) { cc = hit; words.splice(i, len); break; }
+  }
+  const genre = GENRES.find(g => words.some(w => g.word.test(w))) || null;
+  const rest = words.filter(w => !FILLER.test(w) && !(genre && genre.word.test(w)));
+  return { genre, cc, rest };
+}
+const cleanName = n => { n = String(n || '').split('||')[0].trim(); return n.replace(/\s*[(\[](aac\+?|mp3|ogg|hls|flac|\d+ ?k(bps|bit\/s)?|[ ,\/])+[)\]]/gi, '').trim() || n; };
+// All Polish stations, loaded once: lets us search them by name, genre and without accents
+let polish = null;
+function loadPolish(){
+  if (!polish) polish = api('/json/stations/search?countrycode=PL&hidebroken=true&order=clickcount&reverse=true&limit=3000').catch(() => { polish = null; return null; });
+  return polish;
+}
+const world = params => api('/json/stations/search?' + new URLSearchParams({ hidebroken:'true', is_https:'true', order:'clickcount', reverse:'true', limit:'60', ...params }));
+// The app's own stations can be found too, e.g. to bring one back after deleting it
+const OWN = DEFAULTS.map(s => ({ own:s, stationuuid:s.id, name:s.name, url:s.url, tags:'classical', countrycode:'PL' }));
+const has = (d, words) => { const n = fold(d.name + (d.own ? ' ' + d.own.sub : '')); return words.every(w => n.includes(w)); };
+let searchNo = 0;
+// q: typed text, or a genre from the buttons. Every country is searched; Polish stations are listed first.
+async function search(q, button){
+  const no = ++searchNo, u = button ? { genre:button, cc:'', rest:[] } : understand(q);
+  const meaning = u.genre || u.cc, none = Promise.resolve([]);
+  sstat.textContent = 'Szukam…'; results.innerHTML = ''; found = [];
+  const ask = {};
+  if (u.genre) ask.tag = u.genre.tag;
+  if (u.cc) ask.countrycode = u.cc;
+  if (u.rest.length) ask.name = u.rest.join(' ');
+  let failed = 0;
+  const safe = p => p.catch(() => { failed++; return []; });
+  const [pl, named, meant] = await Promise.all([ loadPolish(), button ? none : safe(world({ name:q })), meaning ? safe(world(ask)) : none ]);
+  if (no !== searchNo) return;
+  if (!pl && failed) { sstat.textContent = 'Wyszukiwarka nie odpowiada. Spróbuj za chwilę.'; return; }
+  const words = fold(q).split(/[^a-z0-9]+/).filter(Boolean), P = [...OWN, ...(pl || [])];
+  const mine = !meaning || (u.cc && u.cc !== 'PL') ? [] : P.filter(d => has(d, u.rest));
+  const all = [
+    ...(button || !words.length ? [] : P.filter(d => has(d, words))),
+    ...(u.genre ? [...mine.filter(d => byName(u.genre, d)), ...mine.filter(d => byTag(u.genre, d))] : mine),
+    ...named, ...meant ];
+  const seen = new Set(); let hidden = 0;
+  found = all.filter(d => {
+    const url = d.url_resolved || d.url || '';
+    if (seen.has(d.stationuuid) || seen.has(url)) return false;
+    seen.add(d.stationuuid); seen.add(url);
+    // http cannot play on an https page; "chunklist_w123" addresses expire within hours
+    const ok = url.startsWith('https://') && !/chunklist_w\d+/.test(url);
+    if (!ok) hidden++;
+    return ok;
+  }).slice(0, 60).map(d => d.own ? {...d.own} : ({
+    id: d.stationuuid,
+    name: cleanName(d.name),
+    sub: describe(d),
+    type: typeOf(d),
+    url: d.url_resolved || d.url,
+    logo: httpsify(d.favicon),
+    homepage: d.homepage || ''
+  }));
+  sstat.textContent = found.length ? `Znalezione stacje: ${found.length}` : hidden ? 'Znalezione stacje nie zadziałają w tej aplikacji.' : 'Nic nie znaleziono. Spróbuj wpisać mniej słów.';
+  renderResults();
+  const batch = found;
+  checkResultLogos(batch).then(() => { if (found === batch) renderResults(); return fillLogos(batch, () => { if (found === batch) renderResults(); }); });
 }
 function renderResults(){
   results.innerHTML = found.map(s => {
@@ -498,9 +565,9 @@ results.addEventListener('click', e => {
 $('sform').addEventListener('submit', e => {
   e.preventDefault();
   const q = $('q').value.trim(); if (!q) return;
-  $('q').blur(); search({ name:q });
+  $('q').blur(); search(q);
 });
-document.querySelectorAll('.chip').forEach(c => c.onclick = () => search({ tag:c.dataset.tag }));
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => search('', GENRES.find(g => g.id === c.dataset.genre)));
 
 /* ---------- Logo finder ----------
    Directory entries are often duplicated: one copy has no favicon, another has a good one.
