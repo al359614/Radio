@@ -126,7 +126,8 @@ label.chk input{width:24px;height:24px;accent-color:var(--accent)}
 <audio id="au" preload="none"></audio>
 
 <script>
-// Built-in stations, used on first launch only. After that the list lives in localStorage.
+// Built-in stations. Edits here reach devices that already have a saved list: known ids are refreshed,
+// new ids are added once (and stay deleted if removed there). Never reuse an id for another station.
 const DEFAULTS = [
   { id:"dwojka", name:"Dwójka", sub:"Polskie Radio Program 2", type:"hls",
     url:"https://stream12.polskieradio.pl/pr2/pr2.sdp/playlist.m3u8",
@@ -143,6 +144,9 @@ const API = ["https://de1.api.radio-browser.info","https://de2.api.radio-browser
 const COLORS = ["#e7b04a","#9ccfd8","#c7a6e0","#a8d5a2","#f2a07b","#e8c3b9","#b5c7f2"];
 
 {
+// Fingerprint of the page as served, taken before anything is rendered; see checkForUpdate()
+const pageKey = d => d.head.innerHTML + d.body.innerHTML.split('<\/script>')[0];
+const loadedKey = pageKey(document);
 const $ = id => document.getElementById(id);
 const au=$('au'), list=$('list'), big=$('big'), nowEl=$('now'), statusEl=$('status');
 const PLAY='<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.5v15l13-7.5z"/></svg>';
@@ -198,6 +202,8 @@ big.addEventListener('click', () => { if (!current) return; if (wantPlaying) sto
 
 /* ---------- Playback ---------- */
 let current=null, hls=null, retries=0, wantPlaying=false, retryTimer=null, startedAt=0;
+let run=0, failed=false; // run: ignores results of superseded starts; failed: counts one failure per attempt
+let alt=null;            // newer address from the directory, saved only once it actually plays
 const nativeHls = () => au.canPlayType('application/vnd.apple.mpegurl') !== '';
 function loadHlsJs(){
   if (window.Hls) return Promise.resolve();
@@ -208,26 +214,30 @@ function loadHlsJs(){
   });
 }
 function teardown(){
-  clearTimeout(retryTimer);
+  run++; clearTimeout(retryTimer);
   if (hls) { hls.destroy(); hls = null; }
   au.pause(); au.removeAttribute('src'); au.load();
 }
 async function start(s, isRetry){
-  if (!isRetry) retries = 0;
+  if (!isRetry) { retries = 0; alt = null; }
   teardown();
+  const my = run; failed = false;
+  const src = alt && alt.id === s.id ? alt : s;
   current = s; wantPlaying = true; startedAt = Date.now();
   if (stations.some(x => x.id === s.id)) store.set('last', s.id);
   render('Łączenie…'); setMediaSession(s);
   try {
-    if (s.type === 'hls' && !nativeHls()) {
+    if (src.type === 'hls' && !nativeHls()) {
       await loadHlsJs();
+      if (my !== run) return;
       if (!window.Hls || !Hls.isSupported()) throw new Error('hls unsupported');
       hls = new Hls({ liveDurationInfinity:true });
       hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) fail(); });
-      hls.loadSource(s.url); hls.attachMedia(au);
-    } else au.src = s.url;
+      hls.loadSource(src.url); hls.attachMedia(au);
+    } else au.src = src.url;
     await au.play();
   } catch (e) {
+    if (my !== run) return;
     if (e && e.name === 'NotAllowedError') { wantPlaying = false; render('Dotknij ▶, aby grać'); return; }
     if (e && e.name === 'AbortError') return; // superseded by another start()
     fail();
@@ -235,11 +245,28 @@ async function start(s, isRetry){
 }
 function stop(){ wantPlaying = false; teardown(); render('Zatrzymano'); }
 function fail(){
-  if (!wantPlaying) return;
+  if (!wantPlaying || failed) return;
+  failed = true;
+  if (retries === 0) findNewUrl(current);
   if (retries < 3) { retries++; render('Ponowne łączenie…'); retryTimer = setTimeout(() => start(current, true), 2000*retries); }
   else { wantPlaying = false; teardown(); render('Stacja nie odpowiada. Spróbuj później.', true); }
 }
-au.addEventListener('playing', () => { retries = 0; render('Gra'); });
+// Stations from search carry their directory id: look up the current address while the retries run.
+async function findNewUrl(s){
+  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(s.id)) return;
+  try {
+    const d = (await api('/json/stations/byuuid/' + s.id))[0];
+    const url = d && (d.url_resolved || d.url) || '';
+    if (current === s && wantPlaying && d.lastcheckok == 1 && url.startsWith('https://') && url !== s.url)
+      alt = { id: s.id, url, type: typeOf(d) };
+  } catch(e){}
+}
+function keepNewUrl(){
+  if (!alt || !current || alt.id !== current.id) return;
+  for (const s of [current, stations.find(x => x.id === alt.id)]) if (s) { s.url = alt.url; s.type = alt.type; }
+  alt = null; save();
+}
+au.addEventListener('playing', () => { keepNewUrl(); retries = 0; render('Gra'); });
 au.addEventListener('waiting', () => { if (wantPlaying) render('Buforowanie…'); });
 au.addEventListener('error', () => { if (!hls && au.getAttribute('src')) fail(); });
 // Paused by the system (phone call, another app took audio): show it as stopped instead of pretending to play
@@ -247,7 +274,7 @@ au.addEventListener('pause', () => {
   if (wantPlaying && Date.now() - startedAt > 1500 && au.getAttribute('src') !== null) { wantPlaying = false; clearTimeout(retryTimer); render('Zatrzymano'); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && wantPlaying && au.paused && Date.now() - startedAt > 1500) { wantPlaying = false; render('Zatrzymano'); }
+  if (document.visibilityState === 'visible' && wantPlaying && au.paused && Date.now() - startedAt > 1500) { wantPlaying = false; clearTimeout(retryTimer); render('Zatrzymano'); }
 });
 au.addEventListener('ended', () => { if (wantPlaying) fail(); });
 
@@ -322,6 +349,7 @@ async function api(path){
   throw new Error('all mirrors failed');
 }
 
+const typeOf = d => (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved || d.url)) ? 'hls' : 'mp3';
 async function search(params){
   const p = new URLSearchParams({ hidebroken:'true', order:'clickcount', reverse:'true', limit:'40', ...params });
   if ($('pl').checked) p.set('countrycode', 'PL');
@@ -337,7 +365,7 @@ async function search(params){
       id: d.stationuuid,
       name: (d.name || '').trim(),
       sub: [d.country, d.codec && d.bitrate ? `${d.codec} ${d.bitrate} kbps` : d.codec].filter(Boolean).join(' · '),
-      type: (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved)) ? 'hls' : 'mp3',
+      type: typeOf(d),
       url: d.url_resolved || d.url,
       logo: httpsify(d.favicon),
       homepage: d.homepage || ''
@@ -445,14 +473,41 @@ async function checkResultLogos(arr){
 }
 
 /* ---------- Start ---------- */
-for (const s of stations) {
-  const d = DEFAULTS.find(x => x.id === s.id);
-  if (d && !okImg(s.logo)) s.logo = d.logo;
+// Bring a saved list up to date with the built-in stations, keeping order and deletions
+if (store.get('stations')) {
+  let seen;
+  try { seen = JSON.parse(store.get('seenBuiltins')); } catch(e){}
+  if (!Array.isArray(seen)) seen = ['dwojka', 'chopin', 'rmfclassic']; // lists saved before this existed
+  const before = JSON.stringify(stations);
+  for (const d of DEFAULTS) {
+    const s = stations.find(x => x.id === d.id);
+    if (s) Object.assign(s, d, { logo: d.logo || s.logo });
+    else if (!seen.includes(d.id)) stations.push({...d});
+  }
+  if (JSON.stringify(stations) !== before) save();
 }
+store.set('seenBuiltins', JSON.stringify(DEFAULTS.map(d => d.id)));
 renderList();
 fillLogos(stations, () => { save(); renderList(); if (panel.classList.contains('open')) renderMine(); });
 const last = stations.find(s => s.id === store.get('last'));
 if (last) { current = last; render('Dotknij ▶, aby grać'); }
+
+// Back from the background: if a new version is online and nothing is in use, load it
+async function checkForUpdate(){
+  const idle = () => !wantPlaying && !panel.classList.contains('open') && document.visibilityState === 'visible';
+  if (!idle()) return;
+  try {
+    const r = await fetch('./', { cache:'no-cache' });
+    if (!r.ok) return;
+    const key = pageKey(new DOMParser().parseFromString(await r.text(), 'text/html'));
+    if (key === loadedKey || !idle()) return;
+    // Never reload twice in a row for the same version
+    if (sessionStorage.getItem('reloadedFor') === key) return;
+    sessionStorage.setItem('reloadedFor', key);
+    location.reload();
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', checkForUpdate);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
