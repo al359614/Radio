@@ -453,7 +453,9 @@ function reachable(url){
 const typeOf = d => (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved || d.url)) ? 'hls' : 'mp3';
 // Lower case without Polish accents, so "wroclaw" finds "Wrocław"
 const fold = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l');
-const toks = t => fold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const rawToks = t => fold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// Also splits letters from digits, so "bbc3", "bbc 3" and "BBC Radio 3" can meet
+const toks = t => rawToks(fold(t).replace(/[a-z]*mp3|m3u8/g, ' ').replace(/(\p{L})(?=\p{N})|(\p{N})(?=\p{L})/gu, '$& '));
 /* Genres. word: how people type it; tag: the directory's tag; tags/name: what counts as a match.
    Names matter because many Polish stations have no useful tags. All patterns run on fold()ed text. */
 const GENRES = [
@@ -533,17 +535,19 @@ function fit(d, words){
     if (ws.every(w => hay.includes(w))) return 1;
     if (ws.join('').length > 3 && hay.some((h, i) => (h + (hay[i+1] || '')) === ws.join('') || h === ws.join(''))) return 1;
     if (ws.every(w => hay.some(h => h.startsWith(w) && (w.length > 2 || h === w)))) return 2;
-    return ws.every(w => glued.includes(w)) ? 3 : 9;
+    if (ws.join('').length > 2 && glued.includes(ws.join(''))) return 3;
+    // Numbers and very short words must stand alone: "rai 3" is not "Bahrain 93.3"
+    return ws.every(w => /^\d/.test(w) || w.length < 4 ? hay.includes(w) : glued.includes(w)) ? 3 : 9;
   };
   const a = level(words); if (a < 9) return a;
   const b = level(words.filter(w => !PLAIN.test(w))); return b < 4 ? b + 4 : 9;
 }
-const RENAME = { szopen:'chopin', szopena:'chopin', czajkowski:'tchaikovsky', haendel:'handel' };
+const RENAME = { szopen:'chopin', szopena:'chopin', czajkowski:'tchaikovsky', haendel:'handel', oe:'o' };
 let searchNo = 0;
 // q: typed text, or a genre from the buttons. Every country is searched; Polish stations are listed first.
 async function search(q, button){
   const no = ++searchNo, u = button ? { genre:button, cc:'', rest:[] } : understand(q);
-  const words = toks(q).map(w => RENAME[w] || w), meaning = u.genre || u.cc;
+  const words = toks(fold(q).replace(/\bradio (one|two|three|four)\b/, (all, n) => 'radio ' + { one:1, two:2, three:3, four:4 }[n])).map(w => RENAME[w] || w), meaning = u.genre || u.cc;
   sstat.textContent = 'Szukam…'; results.innerHTML = ''; found = [];
   let failed = 0;
   const ask = params => world(params).catch(() => { failed++; return []; });
@@ -551,7 +555,7 @@ async function search(q, button){
   if (meaning) { const p = {}; if (u.genre) p.tag = u.genre.tag; if (u.cc) p.countrycode = u.cc; if (u.rest.length) p.name = u.rest.join(' '); jobs.push(ask(p)); } else jobs.push([]);
   if (words.length) {
     // The directory only finds exact runs of letters, so also ask for the longest words one by one and match here
-    const keys = [...new Set(words.filter(w => !PLAIN.test(w) && w.length > 2))].sort((a, b) => b.length - a.length).slice(0, 3);
+    const keys = [...new Set([...words, ...rawToks(q)].filter(w => !PLAIN.test(w) && (w.length > 2 || /^\D{2}$/.test(w))))].sort((a, b) => b.length - a.length).slice(0, 3);
     for (const k of new Set([q, words.join(' '), ...keys])) jobs.push(ask({ name:k }));
   }
   const [pl, tagged, ...lists] = await Promise.all([ loadPolish(), ...jobs ]);
@@ -587,12 +591,13 @@ async function search(q, button){
     if (!url.startsWith('https://') || /chunklist_w\d+/.test(url)) { hidden++; return false; }
     return true;
   }).slice(0, 80);
-  // Wait briefly for the secure-address checks; slower ones join at the end of the list
+  // Wait for the best matches to be checked (up to 5 s) and briefly for the rest; slower ones join at the end
   const okNow = new Set(list.filter(isSure)), late = [];
   let shown = false;
-  const checks = list.filter(d => !okNow.has(d)).slice(0, 40).map(d => reachable(streamUrl(d)).then(ok => { if (!ok) hidden++; else if (shown) late.push(d); else okNow.add(d); }));
-  const checked = Promise.all(checks);
-  await Promise.race([checked, new Promise(r => setTimeout(r, 2000))]);
+  const toCheck = list.filter(d => !okNow.has(d)).slice(0, 40);
+  const checks = toCheck.map(d => reachable(streamUrl(d)).then(ok => { if (!ok) hidden++; else if (shown) late.push(d); else okNow.add(d); }));
+  const checked = Promise.all(checks), best = Promise.all(checks.filter((_, i) => list.indexOf(toCheck[i]) < 10));
+  await Promise.race([checked, Promise.all([best, new Promise(r => setTimeout(r, 2000))])]);
   if (no !== searchNo) return;
   shown = true;
   const toStation = d => d.own ? {...d.own} : ({
