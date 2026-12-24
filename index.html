@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Radio</title>
+<title>Radio Pułtuska</title>
 <meta name="theme-color" content="#7d2236">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="apple-mobile-web-app-title" content="Radio Pułtuska">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 @font-face{font-family:Hyper;font-weight:400;font-display:swap;src:url(fonts/sans-latin-ext-400.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
@@ -20,11 +20,11 @@
 @font-face{font-family:Lora;font-weight:600;font-display:swap;src:url(fonts/serif-latin-600.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
 :root{--bg:#f8efe1;--card:#fffaf2;--line:#e3d2b8;--soft:#efe1ca;--ink:#33221a;--dim:#66503f;--accent:#7d2236;--on:#fff6e9;--ondim:#f0d3cd;--bad:#a63a12;
   --sans:Hyper,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Lora,Georgia,"Noto Serif",serif;
-  --pad:16px;--gap:12px;--name:27px;--sub:18px;--logo:88px;--nlogo:72px;color-scheme:only light}
+  --pad:16px;--gap:12px;--name:27px;--sub:18px;--logo:88px;--nlogo:72px;--title:25px;color-scheme:only light}
 /* Evening colours, set by the clock (see EVENING below) */
 :root.night{--bg:#1f1a17;--card:#2d2521;--line:#463a32;--soft:#3a302a;--ink:#f8efe4;--dim:#d0c1b0;--accent:#8c2f44;--bad:#f0997a;color-scheme:dark}
-@media (min-width:700px) and (min-height:600px){:root{--pad:28px;--gap:18px;--name:36px;--sub:21px;--logo:120px;--nlogo:128px}}
-@media (max-height:500px){:root{--gap:10px;--name:23px;--logo:68px;--nlogo:64px}}
+@media (min-width:700px) and (min-height:600px){:root{--pad:28px;--gap:18px;--name:36px;--sub:21px;--logo:120px;--nlogo:128px;--title:38px}}
+@media (max-height:500px){:root{--gap:10px;--name:23px;--logo:68px;--nlogo:64px;--title:24px}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100%;overscroll-behavior:none;background:var(--bg)}
 body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:var(--sub)/1.35 var(--sans);user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -36,10 +36,14 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--ink);outline-of
 [hidden]{display:none!important}
 h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 
-#app{display:flex;flex-direction:column;min-height:100vh;max-width:900px;margin:0 auto;
-  padding:calc(var(--pad) + env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) 0 max(var(--pad),env(safe-area-inset-left))}
-#app>main{padding-bottom:var(--pad)}
-#list{display:grid;gap:var(--gap);margin-top:var(--gap)}
+/* Three separate areas that never overlap: top bar, station list (the only part that scrolls), now playing */
+#app{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;max-width:900px;margin:0 auto;--l:max(var(--pad),env(safe-area-inset-left));--r:max(var(--pad),env(safe-area-inset-right))}
+#app>main{flex:1;display:flex;flex-direction:column;min-height:0}
+#app header{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:calc(10px + env(safe-area-inset-top)) var(--r) 10px var(--l);border-bottom:2px solid var(--line)}
+#app h1{font-size:var(--title);white-space:nowrap}
+#scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:var(--gap) var(--r) var(--gap) var(--l);border-bottom:2px solid var(--line);margin-bottom:12px}
+.st{scroll-margin:12px}
+#list{display:grid;gap:var(--gap)}
 .st{display:flex;align-items:center;gap:16px;width:100%;padding:11px;border:2px solid var(--line);border-radius:24px;background:var(--card);text-align:left;box-shadow:0 2px 6px rgba(80,45,20,.07)}
 .tx{flex:1;overflow:hidden}
 .nm{font:600 var(--name)/1.15 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
@@ -55,7 +59,8 @@ h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 .logo img{width:100%;height:100%;object-fit:contain;display:block;padding:9%}
 .logo.sm{width:60px;height:60px;border-radius:14px;font-size:28px}
 .empty{color:var(--dim)}
-#manage{display:block;margin:var(--pad) auto 0;background:none;border:0;padding:10px 20px;min-height:52px;color:var(--dim);text-decoration:underline;text-underline-offset:5px}
+#manage{flex:none;white-space:nowrap;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 11px;min-height:50px;font-size:var(--mfs,17px);font-weight:700}
+@media (min-width:700px) and (min-height:600px){#manage{--mfs:21px;padding:8px 22px;min-height:60px}}
 
 /* Moving bars while sound plays; spinner while connecting */
 .eq{display:none;align-items:flex-end;gap:3px;height:20px;flex:none}
@@ -67,9 +72,9 @@ h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 .play .eq{display:flex}.busy .spin{display:block}
 @media (prefers-reduced-motion:reduce){.eq i,.spin{animation:none}.eq i:nth-child(odd){transform:scaleY(.55)}}
 
-/* Now playing: pinned to the bottom, or beside the list in landscape */
-#np{position:sticky;bottom:0;z-index:5;margin:auto calc(-1 * max(var(--pad),env(safe-area-inset-right))) 0 calc(-1 * max(var(--pad),env(safe-area-inset-left)));background:var(--accent);color:var(--on);border-radius:28px 28px 0 0;
-  padding:16px max(var(--pad),env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));box-shadow:0 -6px 24px rgba(60,20,20,.22)}
+/* Now playing: below the list, or beside the list in landscape */
+#np{flex:none;background:var(--accent);color:var(--on);
+  padding:16px var(--r) max(16px,env(safe-area-inset-bottom)) var(--l)}
 #np .who{display:flex;align-items:center;gap:16px}
 #np .logo{width:var(--nlogo);height:var(--nlogo);font-size:calc(var(--nlogo) * .45)}
 #now{font:600 calc(var(--name) - 3px)/1.15 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -82,14 +87,14 @@ h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 #fix{display:grid;gap:10px;margin-top:14px}#fix .big{margin:0}
 @media (min-width:700px) and (min-height:600px){.big{min-height:84px;font-size:32px}.big svg{width:36px;height:36px}#retry,.big.alt{font-size:25px;min-height:76px}#fix{grid-template-columns:1fr 1fr}}
 @media (min-width:640px) and (orientation:landscape){
-  #app{flex-direction:row;align-items:flex-start;gap:var(--pad);max-width:1240px}
-  #app>main{flex:1}
-  #np{flex:none;width:36%;max-width:420px;margin:0;bottom:auto;top:calc(var(--pad) + env(safe-area-inset-top));border-radius:28px;padding:var(--pad);text-align:center;
-    height:calc(100vh - 2 * var(--pad) - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center}
+  #app{flex-direction:row;max-width:none}
+  #app header,#scroll{padding-right:var(--pad)}
+  #scroll{border-bottom:0;margin-bottom:0}#app>main{border-right:2px solid var(--line);margin-right:12px}
+  #np{width:36%;max-width:440px;overflow-y:auto;padding:calc(var(--pad) + env(safe-area-inset-top)) var(--r) max(var(--pad),env(safe-area-inset-bottom)) var(--pad);text-align:center;display:flex;flex-direction:column;justify-content:center}
   #np .who{flex-direction:column}#np .who>div{width:100%}#stat{justify-content:center}#fix{grid-template-columns:1fr}
 }
 @media (min-width:640px) and (min-height:600px) and (orientation:landscape){:root{--nlogo:240px}#np .logo{border-radius:32px}#now{font-size:40px}#np .who{gap:26px}.big{margin-top:32px}}
-@media (max-height:500px){#app>main>header{display:none}#list{margin-top:0}#np{padding:12px}#np .who{gap:8px}#now{-webkit-line-clamp:1}.big{min-height:56px;margin-top:10px;font-size:22px}#retry,.big.alt{min-height:50px;font-size:18px}
+@media (max-height:500px){#app header{padding-top:5px;padding-bottom:5px}#manage{min-height:44px}#np{padding-top:12px;padding-bottom:12px}#np .who{gap:8px}#now{-webkit-line-clamp:1}.big{min-height:56px;margin-top:10px;font-size:22px}#retry,.big.alt{min-height:50px;font-size:18px}
   #np.err .logo{display:none}#fix{margin-top:8px;gap:8px}}
 
 /* Change stations */
@@ -129,9 +134,8 @@ setTheme(); setInterval(setTheme, 60000);
 <body>
 <div id="app">
 <main>
-  <header><h1>Radio</h1></header>
-  <div id="list"></div>
-  <button id="manage">Zmień stacje</button>
+  <header><h1>Radio Pułtuska</h1><button id="manage">Zmień stacje</button></header>
+  <div id="scroll"><div id="list"></div></div>
 </main>
 <aside id="np" aria-label="Teraz gra">
   <div class="who">
@@ -331,7 +335,7 @@ document.addEventListener('visibilitychange', () => {
 au.addEventListener('ended', () => { if (wantPlaying) fail(); });
 
 // state: idle | loading | retry | playing | stopped | error | offline
-let state = 'idle', shownLogo = null;
+let state = 'idle', shownLogo = null, shownCard = '';
 const STATUS = { idle:'Dotknij „Graj”', loading:'Łączenie…', retry:'Łączę ponownie…', playing:'Teraz gra', stopped:'Zatrzymano',
   error:'Ta stacja teraz nie działa', offline:'Brak internetu. Sprawdź Wi‑Fi.' };
 function setState(st){ state = st; render(); }
@@ -352,6 +356,9 @@ function render(){
     b.className = 'st ' + (mine ? look : '');
     b.querySelector('.tt').textContent = mine && look ? (broken ? 'Nie udało się włączyć' : STATUS[state]) : '';
   });
+  // Keep the selected station's card in view when it or the now-playing box changes
+  const card = current ? current.id + look : '';
+  if (card !== shownCard) { shownCard = card; const el = [...document.querySelectorAll('.st')].find(b => current && b.dataset.id === current.id); if (el) el.scrollIntoView({ block:'nearest' }); }
   document.querySelectorAll('[data-prev]').forEach(b => {
     const mine = current && b.dataset.prev === current.id;
     b.textContent = !mine ? '▶ Posłuchaj' : broken ? 'Nie działa' : state === 'playing' ? '■ Stop' : wantPlaying ? 'Łączenie…' : '▶ Posłuchaj';
@@ -360,7 +367,7 @@ function render(){
 function setMediaSession(s){
   if (!('mediaSession' in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: s.name, artist: s.sub || '', album: 'Radio',
+    title: s.name, artist: s.sub || '', album: 'Radio Pułtuska',
     artwork: [{ src: okImg(s.logo) ? s.logo : 'icon-512.png', sizes:'512x512' }]
   });
   try {
