@@ -119,6 +119,7 @@ input::placeholder{color:var(--dim);opacity:1}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 18px;font-size:18px;min-height:50px}
 #sstat{color:var(--dim);margin:16px 0}
+#about{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:36px 0 0;color:var(--dim)}
 #bar2{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg);border-top:2px solid var(--line)}
 #done{display:block;width:100%;max-width:760px;margin:0 auto;min-height:64px;border:0;border-radius:20px;background:var(--accent);color:var(--on);font-size:24px;font-weight:700}
 </style>
@@ -167,6 +168,7 @@ setTheme(); setInterval(setTheme, 60000);
   </div>
   <div id="sstat"></div>
   <div id="results"></div>
+  <p id="about"><span id="ver"></span><button class="ib" id="refresh">Odśwież aplikację</button></p>
 
   </div>
   <div id="bar2"><button id="done">Gotowe</button></div>
@@ -175,6 +177,7 @@ setTheme(); setInterval(setTheme, 60000);
 <audio id="au" preload="none"></audio>
 
 <script>
+const VERSION = 14; // shown under Zmień stacje; keep in step with CACHE in sw.js
 // Built-in stations. Edits here reach devices that already have a saved list: known ids are refreshed,
 // new ids are added once (and stay deleted if removed there). Never reuse an id for another station.
 const DEFAULTS = [
@@ -295,7 +298,7 @@ async function start(s, isRetry){
     fail();
   }
 }
-function stop(){ wantPlaying = false; teardown(); setState('stopped'); }
+function stop(){ wantPlaying = false; teardown(); setState('stopped'); checkForUpdate(); }
 function fail(){
   if (!wantPlaying || failed) return;
   failed = true;
@@ -380,11 +383,12 @@ let found = [];       // last search results
 let gone = null;      // station just deleted, { i, s }: shown in its old place with an undo button
 const alertLine = t => { sstat.textContent = t; };
 
-function openPanel(){ loadPolish(); renderMine(); panel.classList.add('open'); panel.scrollTop = 0; try { history.pushState({ panel:1 }, ''); } catch(e){} }
+function openPanel(){ loadPolish(); renderMine(); panel.classList.add('open'); panel.scrollTop = 0; checkForUpdate(); try { history.pushState({ panel:1 }, ''); } catch(e){} }
 function closePanel(){ if (!panel.classList.contains('open')) return; panel.classList.remove('open'); gone = null;
   // A station that was only previewed, or just deleted, does not stay selected
   if (!wantPlaying && !(current && stations.some(x => x.id === current.id))) { current = stations[0] || null; state = 'idle'; }
-  renderList();
+  renderList(); $('q').value = ''; results.innerHTML = ''; sstat.textContent = ''; found = []; searchNo++;
+  checkForUpdate();
 }
 $('manage').onclick = openPanel;
 $('done').onclick = () => { if (history.state && history.state.panel) history.back(); else closePanel(); };
@@ -421,10 +425,11 @@ mine.addEventListener('click', e => {
 
 async function api(path){
   for (const base of API) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 12000);
     try {
-      const r = await fetch(base + path, { headers:{ 'Accept':'application/json' } });
+      const r = await fetch(base + path, { headers:{ 'Accept':'application/json' }, signal:c.signal });
       if (r.ok) return await r.json();
-    } catch(e){}
+    } catch(e){} finally { clearTimeout(t); }
   }
   throw new Error('all mirrors failed');
 }
@@ -572,7 +577,9 @@ async function search(q, button){
   // Stations mainly of this genre first, then those that merely list it among others
   const meant = !u.genre ? tagged : [...tagged.filter(d => genreOf(d) === u.genre), ...tagged.filter(d => genreOf(d) !== u.genre && (byName(u.genre, d) || byTag(u.genre, d)))];
   const good = [...fits(P, 0, 2), ...fits(W, 0, 2)], loose = [...fits(P, 3, 7), ...fits(W, 3, 7)];
+  const offline = 'Wyszukiwarka nie odpowiada. Spróbuj za chwilę.';
   let all = onlyGenre ? [...mine, ...good, ...meant, ...loose] : [...good, ...mine, ...meant, ...loose], similar = false;
+  if (!all.length && failed) { sstat.textContent = offline; return; }
   if (!all.length && words.length) {
     // Nothing fits every word: show stations sharing the rarest ones, e.g. "Cesky rozhlas Vltava" -> "ČRo Vltava"
     const pool = [...P, ...W], weight = {};
@@ -607,7 +614,8 @@ async function search(q, button){
     type: typeOf(d),
     url: streamUrl(d),
     logo: httpsify(d.favicon),
-    homepage: d.homepage || ''
+    homepage: d.homepage || '',
+    v: 1
   });
   const count = () => { sstat.textContent = found.length ? `${similar ? 'Podobne stacje' : 'Znalezione stacje'}: ${found.length}` : hidden ? 'Znalezione stacje nie zadziałają w tej aplikacji.' : 'Nic nie znaleziono. Spróbuj wpisać mniej słów.'; };
   found = list.filter(d => okNow.has(d)).slice(0, 60).map(toStation);
@@ -732,22 +740,43 @@ fillLogos(stations, () => { save(); renderList(); if (panel.classList.contains('
 const last = stations.find(s => s.id === store.get('last'));
 current = last || stations[0] || null; render();
 
-// Back from the background: if a new version is online and nothing is in use, load it
+/* Updates: look for a new version when the app comes to the front, when "Zmień stacje" is opened or closed,
+   after Stop, and every 10 minutes. Load it only when no station is playing and no search is under way. */
+let checking = false;
 async function checkForUpdate(){
-  const idle = () => !wantPlaying && !panel.classList.contains('open') && document.visibilityState === 'visible';
-  if (!idle()) return;
+  const fresh = () => !gone && !$('q').value && !results.innerHTML; // panel just opened, nothing typed or found yet
+  const idle = () => !wantPlaying && document.visibilityState === 'visible' && (!panel.classList.contains('open') || fresh());
+  if (checking || !idle()) return;
+  checking = true;
   try {
     const r = await fetch('./', { cache:'no-cache' });
     if (!r.ok) return;
     const key = pageKey(new DOMParser().parseFromString(await r.text(), 'text/html'));
     if (key === loadedKey || !idle()) return;
-    // Never reload twice in a row for the same version
-    if (sessionStorage.getItem('reloadedFor') === key) return;
-    sessionStorage.setItem('reloadedFor', key);
+    // Do not keep reloading if the new version somehow does not arrive: once a minute at most
+    if (Date.now() - (+sessionStorage.getItem('reloadedAt') || 0) < 60000) return;
+    sessionStorage.setItem('reloadedAt', Date.now());
+    if (panel.classList.contains('open')) sessionStorage.setItem('reopen', '1');
     location.reload();
-  } catch(e){}
+  } catch(e){} finally { checking = false; }
 }
 document.addEventListener('visibilitychange', () => { setTheme(); checkForUpdate(); });
+setInterval(checkForUpdate, 600000);
+$('ver').textContent = 'Wersja ' + VERSION;
+$('refresh').onclick = () => location.reload();
+try { if (sessionStorage.getItem('reopen')) { sessionStorage.removeItem('reopen'); openPanel(); } } catch(e){}
+
+// Stations saved by older versions have an English country name: fetch their description once more
+(async () => {
+  const old = stations.filter(s => !s.v && /^[0-9a-f]{8}-/.test(s.id));
+  if (!old.length) return;
+  try {
+    for (const d of await api('/json/stations/byuuid?uuids=' + old.map(s => s.id).join(','))) {
+      const s = stations.find(x => x.id === d.stationuuid); if (s) { s.sub = describe(d); s.v = 1; }
+    }
+    save(); renderList(); if (panel.classList.contains('open')) renderMine();
+  } catch(e){}
+})();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
