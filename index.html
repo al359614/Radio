@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Radio</title>
-<meta name="theme-color" content="#1f1a17">
-<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#7d2236">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,100 +12,149 @@
 <meta name="apple-mobile-web-app-title" content="Radio">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#1f1a17;--card:#2c2521;--card2:#3a312b;--ink:#f6efe6;--dim:#b9ab9c;--accent:#e7b04a;--bad:#e07a5f;
-  --pad:16px;--name:26px;--sub:16px;--logo:60px;--cardh:100px;--play:88px;--maxw:1100px;color-scheme:dark}
-/* iPad and other tablets: everything a size larger */
-@media (min-width:700px) and (min-height:600px){:root{--pad:28px;--name:32px;--sub:19px;--logo:80px;--cardh:132px;--play:112px}}
-/* Phone in landscape: keep play button and stations on one screen */
-@media (max-height:500px){:root{--name:22px;--sub:15px;--logo:48px;--cardh:76px;--play:68px}}
+@font-face{font-family:Hyper;font-weight:400;font-display:swap;src:url(fonts/sans-latin-ext-400.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:Hyper;font-weight:400;font-display:swap;src:url(fonts/sans-latin-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Hyper;font-weight:700;font-display:swap;src:url(fonts/sans-latin-ext-700.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:Hyper;font-weight:700;font-display:swap;src:url(fonts/sans-latin-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Lora;font-weight:600;font-display:swap;src:url(fonts/serif-latin-ext-600.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:Lora;font-weight:600;font-display:swap;src:url(fonts/serif-latin-600.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+:root{--bg:#f8efe1;--card:#fffaf2;--line:#e3d2b8;--soft:#efe1ca;--ink:#33221a;--dim:#66503f;--accent:#7d2236;--on:#fff6e9;--ondim:#f0d3cd;--bad:#a63a12;
+  --sans:Hyper,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Lora,Georgia,"Noto Serif",serif;
+  --pad:16px;--gap:12px;--name:27px;--sub:18px;--logo:88px;--nlogo:72px;color-scheme:only light}
+/* Evening colours, set by the clock (see EVENING below) */
+:root.night{--bg:#1f1a17;--card:#2d2521;--line:#463a32;--soft:#3a302a;--ink:#f8efe4;--dim:#d0c1b0;--accent:#8c2f44;--bad:#f0997a;color-scheme:dark}
+@media (min-width:700px) and (min-height:600px){:root{--pad:28px;--gap:18px;--name:36px;--sub:21px;--logo:120px;--nlogo:128px}}
+@media (max-height:500px){:root{--gap:10px;--name:23px;--logo:68px;--nlogo:64px}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100%;overscroll-behavior:none}
-body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:20px/1.35 Georgia,"Times New Roman",serif;
-  padding:max(var(--pad),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) 0 max(var(--pad),env(safe-area-inset-left));
-  display:flex;flex-direction:column;gap:var(--pad);user-select:none;-webkit-user-select:none;touch-action:manipulation;overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;height:100%;overscroll-behavior:none;background:var(--bg)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:var(--sub)/1.35 var(--sans);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+/* Strip behind the iPad's white clock and battery icons */
+body::before{content:"";position:fixed;z-index:20;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--accent)}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-button:active{transform:scale(.98)}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;max-width:var(--maxw);margin:0 auto}
-h1{margin:0;font-size:calc(var(--name) + 4px);font-weight:normal;letter-spacing:.5px}
-@media (max-height:500px){body>header{display:none}}
-.ghost{background:none;border:2px solid var(--card2);border-radius:14px;padding:8px 18px;font-size:18px;color:var(--dim);min-height:48px}
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:var(--pad);width:100%;max-width:var(--maxw);margin:0 auto}
-/* Tablet: one big column in portrait, two in landscape */
-@media (min-width:700px) and (min-height:600px){#list{grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}}
-@media (max-height:500px){#list{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}}
-.st{display:flex;align-items:center;gap:calc(var(--pad) + 2px);width:100%;min-height:var(--cardh);padding:12px calc(var(--pad) + 4px);
-  border:3px solid transparent;border-radius:22px;background:var(--card);font-size:var(--name);text-align:left}
-.st .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.15}
-.st small{display:block;font-size:var(--sub);color:var(--dim);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st .tx{flex:1;overflow:hidden}
-.st.on{border-color:var(--accent);background:#3a2f22}
-.st.err{border-color:var(--bad)}
-.logo{flex:none;width:var(--logo);height:var(--logo);border-radius:14px;display:grid;place-items:center;font-size:calc(var(--logo) * .42);font-weight:bold;color:#1f1a17;overflow:hidden;background:#fff}
-.logo img{width:100%;height:100%;object-fit:contain;display:block}
-.logo.sm{width:48px;height:48px;border-radius:10px;font-size:20px}
-.empty{color:var(--dim);font-size:18px}
-/* Player bar: always visible at the bottom, even with a long station list */
-#bar{position:sticky;bottom:0;margin:auto calc(-1 * max(var(--pad),env(safe-area-inset-left))) 0;z-index:5;
-  padding:12px max(var(--pad),env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
-  background:linear-gradient(rgba(31,26,23,0),var(--bg) 22%)}
-#bar .in{display:flex;align-items:center;gap:20px;background:var(--card);border-radius:22px;padding:12px 16px;max-width:var(--maxw);margin:0 auto;box-shadow:0 -4px 24px rgba(0,0,0,.35)}
-#big{flex:none;width:var(--play);height:var(--play);border-radius:50%;border:0;background:var(--accent);color:#1f1a17;display:grid;place-items:center}
-#big:disabled{opacity:.35}
-#big svg{width:45%;height:45%}
-#now{font-size:calc(var(--name) - 2px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#status{font-size:var(--sub);color:var(--dim)}
+button:active{transform:scale(.985)}
+button:focus-visible,input:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 
-/* Manage panel */
-#panel{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:none;
-  padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(110px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#app{display:flex;flex-direction:column;min-height:100vh;max-width:900px;margin:0 auto;
+  padding:calc(var(--pad) + env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right)) 0 max(var(--pad),env(safe-area-inset-left))}
+#app>main{padding-bottom:var(--pad)}
+#list{display:grid;gap:var(--gap);margin-top:var(--gap)}
+.st{display:flex;align-items:center;gap:16px;width:100%;padding:11px;border:2px solid var(--line);border-radius:24px;background:var(--card);text-align:left;box-shadow:0 2px 6px rgba(80,45,20,.07)}
+.tx{flex:1;overflow:hidden}
+.nm{font:600 var(--name)/1.15 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
+.nm,#now{padding-bottom:.14em;margin-bottom:-.14em}
+.st .sub{display:block;color:var(--dim);margin-top:5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.st .tag{display:none;align-items:center;gap:10px;margin-top:5px;font-weight:700}
+.st.busy .tag,.st.play .tag,.st.err .tag{display:flex}
+.st.busy .sub,.st.play .sub,.st.err .sub{display:none}
+.st.busy{border-color:var(--accent);background:var(--soft)}
+.st.play{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.st.err{border-color:var(--bad)}.st.err .tag{color:var(--bad)}
+.logo{flex:none;width:var(--logo);height:var(--logo);border-radius:18px;display:grid;place-items:center;font:600 calc(var(--logo) * .45)/1 var(--serif);color:#33221a;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(80,45,20,.14)}
+.logo img{width:100%;height:100%;object-fit:contain;display:block;padding:9%}
+.logo.sm{width:60px;height:60px;border-radius:14px;font-size:28px}
+.empty{color:var(--dim)}
+#manage{display:block;margin:var(--pad) auto 0;background:none;border:0;padding:10px 20px;min-height:52px;color:var(--dim);text-decoration:underline;text-underline-offset:5px}
+
+/* Moving bars while sound plays; spinner while connecting */
+.eq{display:none;align-items:flex-end;gap:3px;height:20px;flex:none}
+.eq i{width:5px;height:100%;border-radius:2px;background:currentColor;transform-origin:bottom;animation:eq 1.5s ease-in-out infinite alternate}
+.eq i:nth-child(2){animation-duration:1.1s;animation-delay:-.6s}.eq i:nth-child(3){animation-duration:1.8s;animation-delay:-1s}.eq i:nth-child(4){animation-duration:1.3s;animation-delay:-.3s}
+@keyframes eq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+.spin{display:none;flex:none;width:20px;height:20px;border-radius:50%;border:3px solid currentColor;border-right-color:transparent;animation:sp 1.1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.play .eq{display:flex}.busy .spin{display:block}
+@media (prefers-reduced-motion:reduce){.eq i,.spin{animation:none}.eq i:nth-child(odd){transform:scaleY(.55)}}
+
+/* Now playing: pinned to the bottom, or beside the list in landscape */
+#np{position:sticky;bottom:0;z-index:5;margin:auto calc(-1 * max(var(--pad),env(safe-area-inset-right))) 0 calc(-1 * max(var(--pad),env(safe-area-inset-left)));background:var(--accent);color:var(--on);border-radius:28px 28px 0 0;
+  padding:16px max(var(--pad),env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));box-shadow:0 -6px 24px rgba(60,20,20,.22)}
+#np .who{display:flex;align-items:center;gap:16px}
+#np .logo{width:var(--nlogo);height:var(--nlogo);font-size:calc(var(--nlogo) * .45)}
+#now{font:600 calc(var(--name) - 3px)/1.15 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#stat{display:flex;align-items:center;gap:10px;margin-top:5px;color:var(--ondim)}
+#np.play #stat,#np.err #stat{color:var(--on)}
+.big{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:68px;margin-top:14px;padding:8px 16px;border:0;border-radius:20px;background:var(--on);color:#7d2236;font-weight:700;font-size:26px;line-height:1.15}
+.big svg{width:30px;height:30px;flex:none}
+.big.alt{background:none;color:var(--on);box-shadow:inset 0 0 0 2px var(--on);font-size:21px;min-height:60px}
+#retry{font-size:21px;min-height:60px}
+#fix{display:grid;gap:10px;margin-top:14px}#fix .big{margin:0}
+@media (min-width:700px) and (min-height:600px){.big{min-height:84px;font-size:32px}.big svg{width:36px;height:36px}#retry,.big.alt{font-size:25px;min-height:76px}#fix{grid-template-columns:1fr 1fr}}
+@media (min-width:640px) and (orientation:landscape){
+  #app{flex-direction:row;align-items:flex-start;gap:var(--pad);max-width:1240px}
+  #app>main{flex:1}
+  #np{flex:none;width:36%;max-width:420px;margin:0;bottom:auto;top:calc(var(--pad) + env(safe-area-inset-top));border-radius:28px;padding:var(--pad);text-align:center;
+    height:calc(100vh - 2 * var(--pad) - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center}
+  #np .who{flex-direction:column}#np .who>div{width:100%}#stat{justify-content:center}#fix{grid-template-columns:1fr}
+}
+@media (min-width:640px) and (min-height:600px) and (orientation:landscape){:root{--nlogo:240px}#np .logo{border-radius:32px}#now{font-size:40px}#np .who{gap:26px}.big{margin-top:32px}}
+@media (max-height:500px){#app>main>header{display:none}#list{margin-top:0}#np{padding:12px}#np .who{gap:8px}#now{-webkit-line-clamp:1}.big{min-height:56px;margin-top:10px;font-size:22px}#retry,.big.alt{min-height:50px;font-size:18px}
+  #np.err .logo{display:none}#fix{margin-top:8px;gap:8px}}
+
+/* Change stations */
+#panel{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--bg);z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:none;
+  padding:calc(20px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #panel.open{display:block}
 #panel .wrap{max-width:760px;margin:0 auto}
-#panel h2{font-size:21px;font-weight:normal;color:var(--dim);margin:26px 0 12px}
-.row{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:10px 12px;margin-bottom:10px}
-.row .txt{flex:1;font-size:19px;line-height:1.25;overflow:hidden}
-.row .txt small{display:block;font-size:15px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ib{flex:none;min-width:48px;height:48px;border-radius:12px;border:0;background:var(--card2);font-size:18px;padding:0 12px}
-.acts{display:flex;gap:8px;margin-left:auto}
-#mine .row{flex-wrap:wrap}
-@media (max-width:560px){#mine .txt{flex-basis:calc(100% - 64px)}}
-.ib.add{background:var(--accent);color:#1f1a17}
-.ib:disabled{opacity:.4}
+#panel h2{font:600 25px/1.2 var(--serif);margin:28px 0 12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--card);border:2px solid var(--line);border-radius:20px;padding:12px;margin-bottom:12px}
+.row .txt{flex:1;overflow:hidden;font-weight:700;font-size:20px;line-height:1.25}
+.row .txt small{display:block;font-weight:400;font-size:18px;color:var(--dim)}
+.acts{display:flex;gap:10px;margin-left:auto}
+.ib{flex:none;min-width:56px;min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-size:18px;font-weight:700;padding:0 14px}
+.ib.del{margin-left:28px;color:var(--bad)}
+.ib.add{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.ib:disabled{opacity:.45}
+@media (max-width:560px){.row .txt{flex-basis:calc(100% - 76px)}.acts{width:100%}.acts .del,.acts .add{margin-left:auto}}
+.row.gone{background:var(--soft)}.row.gone .txt{flex-basis:auto;font-weight:400}
 form{display:flex;gap:10px}
-input[type=search]{flex:1;font:inherit;font-size:18px;padding:10px 14px;border-radius:14px;border:2px solid var(--card2);background:var(--card);color:var(--ink);min-height:52px;user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.chip{border:2px solid var(--card2);background:none;border-radius:999px;padding:6px 16px;font-size:16px;color:var(--dim);min-height:44px}
-label.chk{display:flex;align-items:center;gap:10px;font-size:17px;color:var(--dim);margin-top:12px;min-height:44px}
-label.chk input{width:24px;height:24px;accent-color:var(--accent)}
-#sstat{font-size:16px;color:var(--dim);margin:12px 0}
-#bar2{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(rgba(31,26,23,0),var(--bg) 30%)}
-#done{display:block;width:100%;max-width:760px;margin:0 auto;min-height:60px;border:0;border-radius:18px;background:var(--accent);color:#1f1a17;font-size:22px}
+input[type=search]{flex:1;font:inherit;font-size:20px;padding:10px 14px;border-radius:16px;border:2px solid var(--dim);background:var(--card);color:var(--ink);min-height:56px;user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}
+input::placeholder{color:var(--dim);opacity:1}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 18px;font-size:18px;min-height:50px}
+label.chk{display:flex;align-items:center;gap:12px;margin-top:10px;min-height:50px}
+label.chk input{width:28px;height:28px;accent-color:var(--accent)}
+#sstat{color:var(--dim);margin:16px 0}
+#bar2{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg);border-top:2px solid var(--line)}
+#done{display:block;width:100%;max-width:760px;margin:0 auto;min-height:64px;border:0;border-radius:20px;background:var(--accent);color:var(--on);font-size:24px;font-weight:700}
 </style>
+<script>
+// Evening colours from EVENING[0]:00 until EVENING[1]:00. Set to null for the light theme all day.
+const EVENING = [20, 6];
+function setTheme(){ const h = new Date().getHours(); document.documentElement.classList.toggle('night', !!EVENING && (h >= EVENING[0] || h < EVENING[1])); }
+setTheme(); setInterval(setTheme, 60000);
+</script>
 </head>
 <body>
-<header>
-  <h1>Radio</h1>
-  <button class="ghost" id="manage">Stacje</button>
-</header>
-
-<div id="list"></div>
-
-<div id="bar"><div class="in">
-  <button id="big" aria-label="Graj / Stop" disabled></button>
-  <div style="flex:1">
-    <div id="now">Wybierz stację</div>
-    <div id="status">Dotknij nazwy stacji, aby słuchać</div>
+<div id="app">
+<main>
+  <header><h1>Radio</h1></header>
+  <div id="list"></div>
+  <button id="manage">Zmień stacje</button>
+</main>
+<aside id="np" aria-label="Teraz gra">
+  <div class="who">
+    <div id="nlogo" style="width:auto;flex:none"></div>
+    <div><div id="now"></div><div id="stat"><span class="eq"><i></i><i></i><i></i><i></i></span><span class="spin"></span><span id="status" role="status"></span></div></div>
   </div>
-</div></div>
+  <button id="big" class="big"></button>
+  <div id="fix" hidden>
+    <button id="retry" class="big">Spróbuj ponownie</button>
+    <button id="other" class="big alt">Włącz inną stację</button>
+  </div>
+</aside>
+</div>
 
-<section id="panel" aria-label="Zarządzaj stacjami"><div class="wrap">
-  <header><h1>Stacje</h1></header>
+<section id="panel" aria-label="Zmień stacje"><div class="wrap">
+  <h1>Zmień stacje</h1>
 
   <h2>Moje stacje</h2>
   <div id="mine"></div>
 
   <h2>Dodaj stację</h2>
   <form id="sform">
-    <input type="search" id="q" placeholder="Nazwa stacji, np. Chopin" enterkeyhint="search" autocomplete="off">
+    <input type="search" id="q" placeholder="np. Chopin" aria-label="Nazwa stacji" enterkeyhint="search" autocomplete="off">
     <button class="ib add" type="submit">Szukaj</button>
   </form>
   <label class="chk"><input type="checkbox" id="pl" checked> Tylko stacje z Polski</label>
@@ -184,25 +232,28 @@ document.addEventListener('load', e => {
   im.parentElement.style.background = '#fff';
 }, true);
 
+const EQ = '<span class="eq"><i></i><i></i><i></i><i></i></span><span class="spin"></span>';
 function renderList(){
   list.innerHTML = stations.length ? stations.map(s =>
     `<button class="st" data-id="${esc(s.id)}">${logoHtml(s)}
-       <span class="tx"><span class="nm">${esc(s.name)}</span><small>${esc(s.sub)}</small></span></button>`).join('')
-    : '<p class="empty">Brak stacji. Dotknij „Stacje”, aby dodać.</p>';
-  render(statusEl.textContent);
+       <span class="tx"><span class="nm">${esc(s.name)}</span><span class="sub">${esc(s.sub)}</span><span class="tag">${EQ}<span class="tt"></span></span></span></button>`).join('')
+    : '<p class="empty">Nie ma jeszcze żadnej stacji. Dotknij „Zmień stacje”, aby dodać pierwszą.</p>';
+  render();
 }
 
+// Tapping a station only ever starts it; stopping is the big button's job
 list.addEventListener('click', e => {
   const b = e.target.closest('.st'); if (!b) return;
-  const s = stations.find(x => x.id === b.dataset.id);
-  if (current && current.id === s.id && wantPlaying) { stop(); return; }
-  start(s);
+  if (current && current.id === b.dataset.id && wantPlaying) return;
+  start(stations.find(x => x.id === b.dataset.id));
 });
-big.addEventListener('click', () => { if (!current) return; if (wantPlaying) stop(); else start(current); });
+big.addEventListener('click', () => { if (wantPlaying) stop(); else if (current) start(current); });
+$('retry').onclick = () => start(current);
+$('other').onclick = () => { const i = stations.findIndex(x => x.id === current.id); start(stations[(i + 1) % stations.length]); };
 
 /* ---------- Playback ---------- */
 let current=null, hls=null, retries=0, wantPlaying=false, retryTimer=null, startedAt=0;
-let run=0, failed=false; // run: ignores results of superseded starts; failed: counts one failure per attempt
+let run=0, playedRun=-1, failed=false; // run: ignores results of superseded starts; failed: counts one failure per attempt
 let alt=null;            // newer address from the directory, saved only once it actually plays
 const nativeHls = () => au.canPlayType('application/vnd.apple.mpegurl') !== '';
 function loadHlsJs(){
@@ -225,7 +276,7 @@ async function start(s, isRetry){
   const src = alt && alt.id === s.id ? alt : s;
   current = s; wantPlaying = true; startedAt = Date.now();
   if (stations.some(x => x.id === s.id)) store.set('last', s.id);
-  render('Łączenie…'); setMediaSession(s);
+  setState(isRetry ? 'retry' : 'loading'); setMediaSession(s);
   try {
     if (src.type === 'hls' && !nativeHls()) {
       await loadHlsJs();
@@ -238,18 +289,18 @@ async function start(s, isRetry){
     await au.play();
   } catch (e) {
     if (my !== run) return;
-    if (e && e.name === 'NotAllowedError') { wantPlaying = false; render('Dotknij ▶, aby grać'); return; }
+    if (e && e.name === 'NotAllowedError') { wantPlaying = false; setState('idle'); return; }
     if (e && e.name === 'AbortError') return; // superseded by another start()
     fail();
   }
 }
-function stop(){ wantPlaying = false; teardown(); render('Zatrzymano'); }
+function stop(){ wantPlaying = false; teardown(); setState('stopped'); }
 function fail(){
   if (!wantPlaying || failed) return;
   failed = true;
   if (retries === 0) findNewUrl(current);
-  if (retries < 3) { retries++; render('Ponowne łączenie…'); retryTimer = setTimeout(() => start(current, true), 2000*retries); }
-  else { wantPlaying = false; teardown(); render('Stacja nie odpowiada. Spróbuj później.', true); }
+  if (retries < 3) { retries++; setState('retry'); retryTimer = setTimeout(() => start(current, true), 2000*retries); }
+  else { wantPlaying = false; teardown(); setState(navigator.onLine === false ? 'offline' : 'error'); }
 }
 // Stations from search carry their directory id: look up the current address while the retries run.
 async function findNewUrl(s){
@@ -266,30 +317,44 @@ function keepNewUrl(){
   for (const s of [current, stations.find(x => x.id === alt.id)]) if (s) { s.url = alt.url; s.type = alt.type; }
   alt = null; save();
 }
-au.addEventListener('playing', () => { keepNewUrl(); retries = 0; render('Gra'); });
-au.addEventListener('waiting', () => { if (wantPlaying) render('Buforowanie…'); });
+au.addEventListener('playing', () => { keepNewUrl(); retries = 0; playedRun = run; setState('playing'); });
+au.addEventListener('waiting', () => { if (wantPlaying) setState('loading'); });
 au.addEventListener('error', () => { if (!hls && au.getAttribute('src')) fail(); });
 // Paused by the system (phone call, another app took audio): show it as stopped instead of pretending to play
 au.addEventListener('pause', () => {
-  if (wantPlaying && Date.now() - startedAt > 1500 && au.getAttribute('src') !== null) { wantPlaying = false; clearTimeout(retryTimer); render('Zatrzymano'); }
+  if (wantPlaying && playedRun === run) { // not a pause left over from our own station change
+    wantPlaying = false; clearTimeout(retryTimer); setState('stopped'); }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && wantPlaying && au.paused && Date.now() - startedAt > 1500) { wantPlaying = false; clearTimeout(retryTimer); render('Zatrzymano'); }
+  if (document.visibilityState === 'visible' && wantPlaying && state !== 'retry' && au.paused && Date.now() - startedAt > 1500) { wantPlaying = false; clearTimeout(retryTimer); setState('stopped'); }
 });
 au.addEventListener('ended', () => { if (wantPlaying) fail(); });
 
-function render(msg, isErr){
-  nowEl.textContent = current ? current.name : 'Wybierz stację';
-  statusEl.textContent = msg;
-  big.disabled = !current;
-  big.innerHTML = wantPlaying ? STOP : PLAY;
+// state: idle | loading | retry | playing | stopped | error | offline
+let state = 'idle', shownLogo = null;
+const STATUS = { idle:'Dotknij „Graj”', loading:'Łączenie…', retry:'Łączę ponownie…', playing:'Teraz gra', stopped:'Zatrzymano',
+  error:'Ta stacja teraz nie działa', offline:'Brak internetu. Sprawdź Wi‑Fi.' };
+function setState(st){ state = st; render(); }
+function render(){
+  const look = { loading:'busy', retry:'busy', playing:'play', error:'err', offline:'err' }[state] || '';
+  const np = $('np'), broken = look === 'err';
+  np.className = look;
+  nowEl.textContent = current ? current.name : 'Brak stacji';
+  statusEl.textContent = current ? STATUS[state] : '';
+  const key = current ? current.id + '|' + current.logo : '';
+  if (key !== shownLogo) { shownLogo = key; $('nlogo').innerHTML = current ? logoHtml(current) : ''; }
+  big.hidden = broken; big.disabled = !current;
+  big.innerHTML = wantPlaying ? STOP + 'Stop' : PLAY + 'Graj';
+  $('fix').hidden = !broken;
+  $('other').hidden = state === 'offline' || !stations.some(x => current && x.id !== current.id);
   document.querySelectorAll('.st').forEach(b => {
     const mine = current && b.dataset.id === current.id;
-    b.classList.toggle('on', !!mine && !isErr);
-    b.classList.toggle('err', !!mine && !!isErr);
+    b.className = 'st ' + (mine ? look : '');
+    b.querySelector('.tt').textContent = mine && look ? (broken ? 'Nie udało się włączyć' : STATUS[state]) : '';
   });
   document.querySelectorAll('[data-prev]').forEach(b => {
-    b.textContent = (current && wantPlaying && b.dataset.prev === current.id) ? '■' : '▶';
+    const mine = current && b.dataset.prev === current.id;
+    b.textContent = !mine ? '▶ Posłuchaj' : broken ? 'Nie działa' : state === 'playing' ? '■ Stop' : wantPlaying ? 'Łączenie…' : '▶ Posłuchaj';
   });
 }
 function setMediaSession(s){
@@ -308,33 +373,44 @@ function setMediaSession(s){
 /* ---------- Manage panel ---------- */
 const panel=$('panel'), mine=$('mine'), results=$('results'), sstat=$('sstat');
 let found = [];       // last search results
+let gone = null;      // station just deleted, { i, s }: shown in its old place with an undo button
 const alertLine = t => { sstat.textContent = t; };
 
 function openPanel(){ renderMine(); panel.classList.add('open'); panel.scrollTop = 0; try { history.pushState({ panel:1 }, ''); } catch(e){} }
-function closePanel(){ if (!panel.classList.contains('open')) return; panel.classList.remove('open'); renderList(); }
+function closePanel(){ if (!panel.classList.contains('open')) return; panel.classList.remove('open'); gone = null;
+  // A station that was only previewed, or just deleted, does not stay selected
+  if (!wantPlaying && !(current && stations.some(x => x.id === current.id))) { current = stations[0] || null; state = 'idle'; }
+  renderList();
+}
 $('manage').onclick = openPanel;
 $('done').onclick = () => { if (history.state && history.state.panel) history.back(); else closePanel(); };
 window.addEventListener('popstate', closePanel); // Android back button / gesture
 
 function renderMine(){
-  mine.innerHTML = stations.length ? stations.map((s,i) =>
+  const rows = stations.map((s,i) =>
     `<div class="row">${logoHtml(s,'sm')}
        <div class="txt">${esc(s.name)}<small>${esc(s.sub)}</small></div>
        <span class="acts">
-       <button class="ib" data-act="up" data-i="${i}" ${i===0?'disabled':''} aria-label="W górę">↑</button>
-       <button class="ib" data-act="down" data-i="${i}" ${i===stations.length-1?'disabled':''} aria-label="W dół">↓</button>
-       <button class="ib" data-act="del" data-i="${i}" aria-label="Usuń">✕</button>
+       <button class="ib" data-act="up" data-i="${i}" ${i===0?'disabled':''} aria-label="${esc(s.name)}: przesuń wyżej">↑</button>
+       <button class="ib" data-act="down" data-i="${i}" ${i===stations.length-1?'disabled':''} aria-label="${esc(s.name)}: przesuń niżej">↓</button>
+       <button class="ib del" data-act="del" data-i="${i}" aria-label="${esc(s.name)}: usuń">Usuń</button>
        </span>
-     </div>`).join('') : '<p class="empty">Brak zapisanych stacji.</p>';
+     </div>`);
+  if (gone) rows.splice(gone.i, 0, `<div class="row gone"><div class="txt">Usunięto: ${esc(gone.s.name)}</div><button class="ib add" data-act="undo">Cofnij</button></div>`);
+  mine.innerHTML = rows.join('') || '<p class="empty">Nie ma jeszcze żadnej stacji.</p>';
 }
 mine.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  const i = +b.dataset.i;
-  if (b.dataset.act === 'up') [stations[i-1], stations[i]] = [stations[i], stations[i-1]];
-  else if (b.dataset.act === 'down') [stations[i+1], stations[i]] = [stations[i], stations[i+1]];
-  else if (b.dataset.act === 'del') {
-    if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Usuń?'; b.style.background = 'var(--bad)'; return; }
-    stations.splice(i, 1);
+  const i = +b.dataset.i, act = b.dataset.act;
+  if (act === 'undo') { stations.splice(gone.i, 0, gone.s); gone = null; }
+  else {
+    gone = null;
+    if (act === 'up') [stations[i-1], stations[i]] = [stations[i], stations[i-1]];
+    else if (act === 'down') [stations[i+1], stations[i]] = [stations[i], stations[i+1]];
+    else if (act === 'del') {
+      gone = { i, s: stations.splice(i, 1)[0] };
+      if (wantPlaying && current && current.id === gone.s.id) stop();
+    }
   }
   save(); renderMine(); renderResults();
 });
@@ -350,6 +426,18 @@ async function api(path){
 }
 
 const typeOf = d => (d.hls == 1 || /\.m3u8(\?|$)/i.test(d.url_resolved || d.url)) ? 'hls' : 'mp3';
+// What the station plays and where it is from, in Polish; no technical details
+const GENRES = [[/classical|klasyczn/,'Muzyka klasyczna'],[/opera/,'Opera'],[/soundtrack|film|movie/,'Muzyka filmowa'],[/jazz/,'Jazz'],[/news|talk|informac/,'Wiadomości i rozmowy'],
+  [/religi|christian|catholic|katolick/,'Religijna'],[/folk/,'Folk'],[/oldies|60s|70s|80s/,'Dawne przeboje'],[/rock/,'Rock'],[/pop|hits/,'Pop']];
+let regions = null;
+try { regions = new Intl.DisplayNames(['pl'], { type:'region' }); } catch(e){}
+function describe(d){
+  const g = GENRES.find(([re]) => re.test(String(d.tags || '').toLowerCase()));
+  let c = d.country || '';
+  try { if (regions && d.countrycode) c = regions.of(d.countrycode) || c; } catch(e){}
+  return [g && g[1], c].filter(Boolean).join(' · ');
+}
+const cleanName = n => { n = String(n || '').trim(); return n.replace(/\s*[(\[](aac\+?|mp3|ogg|hls|flac|\d+ ?k(bps|bit\/s)?|[ ,\/])+[)\]]/gi, '').trim() || n; };
 async function search(params){
   const p = new URLSearchParams({ hidebroken:'true', order:'clickcount', reverse:'true', limit:'40', ...params });
   if ($('pl').checked) p.set('countrycode', 'PL');
@@ -363,16 +451,16 @@ async function search(params){
       return ok;
     }).map(d => ({
       id: d.stationuuid,
-      name: (d.name || '').trim(),
-      sub: [d.country, d.codec && d.bitrate ? `${d.codec} ${d.bitrate} kbps` : d.codec].filter(Boolean).join(' · '),
+      name: cleanName(d.name),
+      sub: describe(d),
       type: typeOf(d),
       url: d.url_resolved || d.url,
       logo: httpsify(d.favicon),
       homepage: d.homepage || ''
     }));
     sstat.textContent = found.length
-      ? `Znaleziono: ${found.length}` + (hidden ? ` (pominięto ${hidden} bez bezpiecznego połączenia)` : '')
-      : (hidden ? `Brak stacji z bezpiecznym połączeniem (pominięto ${hidden}).` : 'Nic nie znaleziono.');
+      ? `Znalezione stacje: ${found.length}` + (hidden ? ` (inne, które tu nie zadziałają: ${hidden})` : '')
+      : (hidden ? 'Znalezione stacje nie zadziałają w tej aplikacji.' : 'Nic nie znaleziono.');
     renderResults();
     const batch = found;
     checkResultLogos(batch).then(() => { if (found === batch) renderResults(); return fillLogos(batch, () => { if (found === batch) renderResults(); }); });
@@ -385,11 +473,11 @@ function renderResults(){
     const have = stations.some(x => x.id === s.id);
     return `<div class="row">${logoHtml(s,'sm')}
       <div class="txt">${esc(s.name)}<small>${esc(s.sub)}</small></div>
-      <button class="ib" data-prev="${esc(s.id)}" aria-label="Posłuchaj">▶</button>
-      <button class="ib add" data-add="${esc(s.id)}" ${have?'disabled':''}>${have?'✓':'+ Dodaj'}</button>
+      <span class="acts"><button class="ib" data-prev="${esc(s.id)}">▶ Posłuchaj</button>
+      <button class="ib add" data-add="${esc(s.id)}" ${have?'disabled':''}>${have?'✓ Dodana':'+ Dodaj'}</button></span>
     </div>`;
   }).join('');
-  render(statusEl.textContent);
+  render();
 }
 results.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -399,7 +487,7 @@ results.addEventListener('click', e => {
   } else if (b.dataset.add) {
     const s = found.find(x => x.id === b.dataset.add);
     if (!stations.some(x => x.id === s.id)) {
-      const copy = {...s}; stations.push(copy); save(); renderMine(); renderResults();
+      const copy = {...s}; stations.push(copy); gone = null; save(); renderMine(); renderResults();
       if (!okImg(copy.logo)) fillLogos([copy], () => { save(); renderMine(); renderList(); });
     }
   }
@@ -484,13 +572,15 @@ if (store.get('stations')) {
     if (s) Object.assign(s, d, { logo: d.logo || s.logo });
     else if (!seen.includes(d.id)) stations.push({...d});
   }
+  // Descriptions saved by older versions: drop "MP3 128 kbps"
+  for (const s of stations) s.sub = String(s.sub || '').split(' · ').filter(x => !/^(mp3|aac|ogg|opus|flac|unknown)/i.test(x)).join(' · ').replace(/^Poland$/, 'Polska');
   if (JSON.stringify(stations) !== before) save();
 }
 store.set('seenBuiltins', JSON.stringify(DEFAULTS.map(d => d.id)));
 renderList();
 fillLogos(stations, () => { save(); renderList(); if (panel.classList.contains('open')) renderMine(); });
 const last = stations.find(s => s.id === store.get('last'));
-if (last) { current = last; render('Dotknij ▶, aby grać'); }
+current = last || stations[0] || null; render();
 
 // Back from the background: if a new version is online and nothing is in use, load it
 async function checkForUpdate(){
@@ -507,7 +597,7 @@ async function checkForUpdate(){
     location.reload();
   } catch(e){}
 }
-document.addEventListener('visibilitychange', checkForUpdate);
+document.addEventListener('visibilitychange', () => { setTheme(); checkForUpdate(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
