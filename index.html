@@ -20,7 +20,7 @@
 @font-face{font-family:Lora;font-weight:600;font-display:swap;src:url(fonts/serif-latin-600.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
 :root{--bg:#f8efe1;--card:#fffaf2;--line:#e3d2b8;--soft:#efe1ca;--ink:#33221a;--dim:#66503f;--accent:#7d2236;--on:#fff6e9;--ondim:#f0d3cd;--bad:#a63a12;
   --sans:Hyper,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Lora,Georgia,"Noto Serif",serif;
-  --pad:16px;--gap:12px;--name:27px;--sub:18px;--logo:88px;--nlogo:72px;--title:25px;color-scheme:only light}
+  --pad:16px;--gap:12px;--name:27px;--sub:18px;--logo:88px;--nlogo:72px;--title:clamp(19px,6.3vw,25px);color-scheme:only light}
 /* Evening colours, set by the clock (see EVENING below) */
 :root.night{--bg:#1f1a17;--card:#2d2521;--line:#463a32;--soft:#3a302a;--ink:#f8efe4;--dim:#d0c1b0;--accent:#8c2f44;--bad:#f0997a;color-scheme:dark}
 @media (min-width:700px) and (min-height:600px){:root{--pad:28px;--gap:18px;--name:36px;--sub:21px;--logo:120px;--nlogo:128px;--title:38px}}
@@ -39,10 +39,11 @@ h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 /* Three separate areas that never overlap: top bar, station list (the only part that scrolls), now playing */
 #app{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;max-width:900px;margin:0 auto;--l:max(var(--pad),env(safe-area-inset-left));--r:max(var(--pad),env(safe-area-inset-right))}
 #app>main{flex:1;display:flex;flex-direction:column;min-height:0}
-#app header{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:calc(10px + env(safe-area-inset-top)) var(--r) 10px var(--l);border-bottom:2px solid var(--line)}
+#app header{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:calc(10px + env(safe-area-inset-top)) var(--r) 10px var(--l);border-bottom:2px solid var(--line)}
 #app h1{font-size:var(--title);white-space:nowrap}
 #scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:var(--gap) var(--r) var(--gap) var(--l);border-bottom:2px solid var(--line);margin-bottom:12px}
 .st{scroll-margin:12px}
+#scroll h2{font:600 calc(var(--name) - 3px)/1.2 var(--serif);margin:0 0 var(--gap)}
 #list{display:grid;gap:var(--gap)}
 .st{display:flex;align-items:center;gap:16px;width:100%;padding:11px;border:2px solid var(--line);border-radius:24px;background:var(--card);text-align:left;box-shadow:0 2px 6px rgba(80,45,20,.07)}
 .tx{flex:1;overflow:hidden}
@@ -59,7 +60,7 @@ h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 .logo img{width:100%;height:100%;object-fit:contain;display:block;padding:9%}
 .logo.sm{width:60px;height:60px;border-radius:14px;font-size:28px}
 .empty{color:var(--dim)}
-#manage{flex:none;white-space:nowrap;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 11px;min-height:50px;font-size:var(--mfs,17px);font-weight:700}
+#manage{flex:none;white-space:nowrap;background:var(--card);border:2px solid var(--line);border-radius:14px;margin-left:auto;padding:6px 9px;min-height:50px;font-size:var(--mfs,clamp(15px,4.7vw,17px));font-weight:700}
 @media (min-width:700px) and (min-height:600px){#manage{--mfs:21px;padding:8px 22px;min-height:60px}}
 
 /* Moving bars while sound plays; spinner while connecting */
@@ -119,7 +120,6 @@ input::placeholder{color:var(--dim);opacity:1}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 18px;font-size:18px;min-height:50px}
 #sstat{color:var(--dim);margin:16px 0}
-#about{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:36px 0 0;color:var(--dim)}
 #bar2{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg);border-top:2px solid var(--line)}
 #done{display:block;width:100%;max-width:760px;margin:0 auto;min-height:64px;border:0;border-radius:20px;background:var(--accent);color:var(--on);font-size:24px;font-weight:700}
 </style>
@@ -133,8 +133,8 @@ setTheme(); setInterval(setTheme, 60000);
 <body>
 <div id="app">
 <main>
-  <header><h1>Radio Pułtuska</h1><button id="manage">Zmień stacje</button></header>
-  <div id="scroll"><div id="list"></div></div>
+  <header><h1>Radio Pułtuska</h1><button id="manage">Zmień ulubione</button></header>
+  <div id="scroll"><h2>Ulubione</h2><div id="list"></div></div>
 </main>
 <aside id="np" aria-label="Teraz gra">
   <div class="who">
@@ -149,13 +149,13 @@ setTheme(); setInterval(setTheme, 60000);
 </aside>
 </div>
 
-<section id="panel" aria-label="Zmień stacje"><div class="wrap">
-  <h1>Zmień stacje</h1>
+<section id="panel" aria-label="Zmień ulubione"><div class="wrap">
+  <h1>Zmień ulubione</h1>
 
-  <h2>Moje stacje</h2>
+  <h2>Ulubione</h2>
   <div id="mine"></div>
 
-  <h2>Dodaj stację</h2>
+  <h2>Dodaj do ulubionych</h2>
   <form id="sform">
     <input type="search" id="q" placeholder="np. Chopin" aria-label="Nazwa stacji" enterkeyhint="search" autocomplete="off">
     <button class="ib add" type="submit">Szukaj</button>
@@ -168,7 +168,6 @@ setTheme(); setInterval(setTheme, 60000);
   </div>
   <div id="sstat"></div>
   <div id="results"></div>
-  <p id="about"><span id="ver"></span><button class="ib" id="refresh">Odśwież aplikację</button></p>
 
   </div>
   <div id="bar2"><button id="done">Gotowe</button></div>
@@ -177,7 +176,7 @@ setTheme(); setInterval(setTheme, 60000);
 <audio id="au" preload="none"></audio>
 
 <script>
-const VERSION = 14; // shown under Zmień stacje; keep in step with CACHE in sw.js
+const VERSION = 15; // not shown in the app; keep in step with CACHE in sw.js
 // Built-in stations. Edits here reach devices that already have a saved list: known ids are refreshed,
 // new ids are added once (and stay deleted if removed there). Never reuse an id for another station.
 const DEFAULTS = [
@@ -241,7 +240,7 @@ function renderList(){
   list.innerHTML = stations.length ? stations.map(s =>
     `<button class="st" data-id="${esc(s.id)}">${logoHtml(s)}
        <span class="tx"><span class="nm">${esc(s.name)}</span><span class="sub">${esc(s.sub)}</span><span class="tag">${EQ}<span class="tt"></span></span></span></button>`).join('')
-    : '<p class="empty">Nie ma jeszcze żadnej stacji. Dotknij „Zmień stacje”, aby dodać pierwszą.</p>';
+    : '<p class="empty">Nie masz jeszcze ulubionych stacji. Dotknij „Zmień ulubione”, aby dodać pierwszą.</p>';
   render();
 }
 
@@ -405,7 +404,7 @@ function renderMine(){
        </span>
      </div>`);
   if (gone) rows.splice(gone.i, 0, `<div class="row gone"><div class="txt">Usunięto: ${esc(gone.s.name)}</div><button class="ib add" data-act="undo">Cofnij</button></div>`);
-  mine.innerHTML = rows.join('') || '<p class="empty">Nie ma jeszcze żadnej stacji.</p>';
+  mine.innerHTML = rows.join('') || '<p class="empty">Nie masz jeszcze ulubionych stacji.</p>';
 }
 mine.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -740,7 +739,7 @@ fillLogos(stations, () => { save(); renderList(); if (panel.classList.contains('
 const last = stations.find(s => s.id === store.get('last'));
 current = last || stations[0] || null; render();
 
-/* Updates: look for a new version when the app comes to the front, when "Zmień stacje" is opened or closed,
+/* Updates: look for a new version when the app comes to the front, when "Zmień ulubione" is opened or closed,
    after Stop, and every 10 minutes. Load it only when no station is playing and no search is under way. */
 let checking = false;
 async function checkForUpdate(){
@@ -762,8 +761,6 @@ async function checkForUpdate(){
 }
 document.addEventListener('visibilitychange', () => { setTheme(); checkForUpdate(); });
 setInterval(checkForUpdate, 600000);
-$('ver').textContent = 'Wersja ' + VERSION;
-$('refresh').onclick = () => location.reload();
 try { if (sessionStorage.getItem('reopen')) { sessionStorage.removeItem('reopen'); openPanel(); } } catch(e){}
 
 // Stations saved by older versions have an English country name: fetch their description once more
