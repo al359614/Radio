@@ -1,5 +1,5 @@
 // Caches only the app shell so it opens instantly. Audio streams are never cached.
-const CACHE = 'radio-v7';
+const CACHE = 'radio-v8';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'fonts/sans-latin-400.woff2', 'fonts/sans-latin-700.woff2', 'fonts/sans-latin-ext-400.woff2', 'fonts/sans-latin-ext-700.woff2', 'fonts/serif-latin-600.woff2', 'fonts/serif-latin-ext-600.woff2'];
 

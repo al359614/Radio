@@ -116,10 +116,8 @@ h1{margin:0;font:600 calc(var(--name) + 4px)/1.15 var(--serif)}
 form{display:flex;gap:10px}
 input[type=search]{flex:1;font:inherit;font-size:20px;padding:10px 14px;border-radius:16px;border:2px solid var(--dim);background:var(--card);color:var(--ink);min-height:56px;user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}
 input::placeholder{color:var(--dim);opacity:1}
-.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
 .chip{border:2px solid var(--line);background:var(--card);border-radius:999px;padding:8px 18px;font-size:18px;min-height:50px}
-label.chk{display:flex;align-items:center;gap:12px;margin-top:10px;min-height:50px}
-label.chk input{width:28px;height:28px;accent-color:var(--accent)}
 #sstat{color:var(--dim);margin:16px 0}
 #bar2{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:var(--bg);border-top:2px solid var(--line)}
 #done{display:block;width:100%;max-width:760px;margin:0 auto;min-height:64px;border:0;border-radius:20px;background:var(--accent);color:var(--on);font-size:24px;font-weight:700}
@@ -161,7 +159,6 @@ setTheme(); setInterval(setTheme, 60000);
     <input type="search" id="q" placeholder="np. Chopin" aria-label="Nazwa stacji" enterkeyhint="search" autocomplete="off">
     <button class="ib add" type="submit">Szukaj</button>
   </form>
-  <label class="chk"><input type="checkbox" id="pl" checked> Tylko stacje z Polski</label>
   <div class="chips">
     <button class="chip" data-tag="classical">Muzyka klasyczna</button>
     <button class="chip" data-tag="jazz">Jazz</button>
@@ -447,7 +444,6 @@ function describe(d){
 const cleanName = n => { n = String(n || '').trim(); return n.replace(/\s*[(\[](aac\+?|mp3|ogg|hls|flac|\d+ ?k(bps|bit\/s)?|[ ,\/])+[)\]]/gi, '').trim() || n; };
 async function search(params){
   const p = new URLSearchParams({ hidebroken:'true', order:'clickcount', reverse:'true', limit:'40', ...params });
-  if ($('pl').checked) p.set('countrycode', 'PL');
   sstat.textContent = 'Szukam…'; results.innerHTML = '';
   try {
     const data = await api('/json/stations/search?' + p);
